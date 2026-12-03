@@ -11,40 +11,40 @@
           "id": "day-hikes",
           "label": "Day Hikes",
           "icon": "",
-          "description": "",
-          "coverPhoto": "",
+          "description": "Explore my outdoor adventures across Colorado and beyond. From challenging summit hikes to peaceful backcountry camping, each adventure tells a story of exploration and adventure in the outdoors.\n\nAlso if you are seeing this, these are very incomplete and rough drafts. They will be updated soon.",
+          "coverPhoto": "adventures/covers/day-hikes-1796285686614.jpg",
           "dateRange": false
         },
         {
           "id": "backpacking",
           "label": "Backpacking",
           "icon": "",
-          "description": "",
-          "coverPhoto": "",
+          "description": "Explore my outdoor adventures across Colorado and beyond. From challenging summit hikes to peaceful backcountry camping, each adventure tells a story of exploration and adventure in the outdoors.\n\nAlso if you are seeing this, these are very incomplete and rough drafts. They will be updated soon.",
+          "coverPhoto": "adventures/covers/backpacking-1796285686614.jpg",
           "dateRange": true
         },
         {
           "id": "skiing",
           "label": "Skiing",
           "icon": "",
-          "description": "",
-          "coverPhoto": "",
+          "description": "Explore my outdoor adventures across Colorado and beyond. From challenging summit hikes to peaceful backcountry camping, each adventure tells a story of exploration and adventure in the outdoors.\n\nAlso if you are seeing this, these are very incomplete and rough drafts. They will be updated soon.",
+          "coverPhoto": "adventures/covers/skiing-1796285686614.jpg",
           "dateRange": false
         },
         {
           "id": "hut-trips",
           "label": "Hut Trips",
           "icon": "",
-          "description": "",
-          "coverPhoto": "",
+          "description": "Explore my outdoor adventures across Colorado and beyond. From challenging summit hikes to peaceful backcountry camping, each adventure tells a story of exploration and adventure in the outdoors.\n\nAlso if you are seeing this, these are very incomplete and rough drafts. They will be updated soon.",
+          "coverPhoto": "adventures/covers/hut-trips-1796285686614.jpg",
           "dateRange": true
         },
         {
           "id": "14ers",
           "label": "14ers",
           "icon": "",
-          "description": "",
-          "coverPhoto": "",
+          "description": "Explore my outdoor adventures across Colorado and beyond. From challenging summit hikes to peaceful backcountry camping, each adventure tells a story of exploration and adventure in the outdoors.\n\nAlso if you are seeing this, these are very incomplete and rough drafts. They will be updated soon.",
+          "coverPhoto": "adventures/covers/14ers-1796285686614.jpg",
           "dateRange": false
         }
       ]

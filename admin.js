@@ -234,15 +234,134 @@ function decodeBase64Utf8(b64) {
     return new TextDecoder('utf-8').decode(bytes);
 }
 
-async function createBlob(content) {
+// Creating a blob is idempotent (same bytes, same sha), so a failed attempt
+// can simply be retried. Network-level failures surface as TypeError
+// ("Failed to fetch"), e.g. a dropped TLS connection mid-upload.
+async function createBlob(content, attempts = 4) {
     loadGitHubConfig();
-    return await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/blobs`, {
-        method: 'POST',
-        body: JSON.stringify({
-            content: content,
-            encoding: 'base64'
-        })
+    let delay = 1000;
+    for (let attempt = 1; ; attempt++) {
+        try {
+            return await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/blobs`, {
+                method: 'POST',
+                body: JSON.stringify({
+                    content: content,
+                    encoding: 'base64'
+                })
+            });
+        } catch (error) {
+            const isNetwork = error instanceof TypeError || /Failed to fetch|NetworkError|network/i.test(error.message);
+            if (!isNetwork || attempt >= attempts) throw error;
+            console.warn(`Blob upload failed (attempt ${attempt}/${attempts}), retrying in ${delay / 1000}s:`, error.message);
+            await new Promise(resolve => setTimeout(resolve, delay));
+            delay *= 2;
+        }
+    }
+}
+
+// Upload a prepared file once. The resulting sha is remembered on the File
+// object, so if a later step of the same save fails and the form is
+// re-submitted, finished photos are not sent again.
+async function uploadFileBlob(file, prepared) {
+    if (file.blobSha && file.blobShaFor === prepared.base64.length) {
+        return file.blobSha;
+    }
+    const blob = await createBlob(prepared.base64);
+    file.blobSha = blob.sha;
+    file.blobShaFor = prepared.base64.length;
+    return blob.sha;
+}
+
+// Image preparation. Photos straight from a phone are 3-12 MB; the site
+// shows them at most ~1200 px wide. Downsizing to IMAGE_MAX_EDGE px JPEG
+// cuts each upload to well under 1 MB, which keeps the repo small (GitHub
+// Pages has a 1 GB soft limit), makes the gallery load faster, and makes
+// the long POSTs that fail on flaky connections short.
+const IMAGE_MAX_EDGE = 2000;
+const IMAGE_JPEG_QUALITY = 0.85;
+const IMAGE_PASSTHROUGH_BYTES = 1.5 * 1024 * 1024;
+
+function formatBytes(bytes) {
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return `${Math.round(bytes / 1024)} KB`;
+}
+
+async function decodeImage(file) {
+    if (typeof createImageBitmap === 'function') {
+        try {
+            // from-image applies the EXIF orientation so portrait phone photos stay upright
+            return await createImageBitmap(file, { imageOrientation: 'from-image' });
+        } catch (error) {
+            // fall through to the <img> path
+        }
+    }
+    return await new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode failed')); };
+        img.src = url;
     });
+}
+
+// Returns { base64, ext, bytes, originalBytes }. The result is cached on the
+// File so re-submitting a failed save does not redo the work.
+async function prepareImageForUpload(file) {
+    if (file.prepared) return file.prepared;
+
+    const type = (file.type || '').toLowerCase();
+    const ext = fileExtension(file);
+
+    // Not a raster photo (gif/svg/unknown): upload the bytes as they are
+    if (!type.startsWith('image/') || type === 'image/gif' || type === 'image/svg+xml') {
+        file.prepared = { base64: await readFileAsBase64(file), ext: ext, bytes: file.size, originalBytes: file.size, resized: false };
+        return file.prepared;
+    }
+
+    let image;
+    try {
+        image = await decodeImage(file);
+    } catch (error) {
+        throw new Error(`"${file.name}" could not be decoded by this browser (HEIC/HEIF photos need to be exported as JPEG first).`);
+    }
+
+    const width = image.naturalWidth || image.width;
+    const height = image.naturalHeight || image.height;
+    const longEdge = Math.max(width, height);
+
+    // Small JPEGs are fine as they are
+    if (type === 'image/jpeg' && longEdge <= IMAGE_MAX_EDGE && file.size <= IMAGE_PASSTHROUGH_BYTES) {
+        if (image.close) image.close();
+        file.prepared = { base64: await readFileAsBase64(file), ext: ext, bytes: file.size, originalBytes: file.size, resized: false };
+        return file.prepared;
+    }
+
+    const scale = Math.min(1, IMAGE_MAX_EDGE / longEdge);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff'; // PNG transparency becomes white in the JPEG
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    if (image.close) image.close();
+
+    const dataUrl = canvas.toDataURL('image/jpeg', IMAGE_JPEG_QUALITY);
+    const base64 = dataUrl.split(',')[1];
+    const bytes = Math.round(base64.length * 3 / 4);
+    file.prepared = { base64: base64, ext: 'jpg', bytes: bytes, originalBytes: file.size, resized: true };
+    return file.prepared;
+}
+
+// Extension a photo will have in the repo once prepared (JPEG for anything
+// that will be re-encoded). Used to assign file names before upload.
+function uploadExtension(file) {
+    const type = (file.type || '').toLowerCase();
+    if (type.startsWith('image/') && type !== 'image/gif' && type !== 'image/svg+xml') {
+        const ext = fileExtension(file);
+        return (type === 'image/jpeg' && file.size <= IMAGE_PASSTHROUGH_BYTES) ? ext : 'jpg';
+    }
+    return fileExtension(file);
 }
 
 // Read a JSON file from the repository. With a token it reads the current
@@ -804,7 +923,7 @@ window.deleteHomePhoto = function(index, isExisting) {
 function addNewHomePhotos(files) {
     const stamp = Date.now();
     files.forEach((file, i) => {
-        file.repoPath = `photos/profile-${stamp}-${newHomePhotos.length + i}.${fileExtension(file)}`;
+        file.repoPath = `photos/profile-${stamp}-${newHomePhotos.length + i}.${uploadExtension(file)}`;
     });
     newHomePhotos.push(...files);
     displayHomePhotoGrid();
@@ -944,9 +1063,13 @@ async function saveHomeConfig(config, newPhotos = [], photosToDelete = []) {
             const photo = newPhotos[i];
             showProgress(`Uploading photo ${i + 1}/${newPhotos.length}...`, 10 + (i / newPhotos.length) * 40);
 
-            const photoPath = photo.repoPath || `photos/profile-${Date.now()}-${i}.${fileExtension(photo)}`;
-            const photoBlob = await createBlob(await readFileAsBase64(photo));
-            treeItems.push({ path: photoPath, sha: photoBlob.sha, mode: '100644', type: 'blob' });
+            const prepared = await prepareImageForUpload(photo);
+            // A small JPEG passes through unchanged, so the path's extension may
+            // differ from the pre-assigned one; keep them in step.
+            const photoPath = (photo.repoPath || `photos/profile-${Date.now()}-${i}.jpg`).replace(/\.[a-z0-9]+$/i, `.${prepared.ext}`);
+            photo.repoPath = photoPath;
+            const sha = await uploadFileBlob(photo, prepared);
+            treeItems.push({ path: photoPath, sha: sha, mode: '100644', type: 'blob' });
 
             if (!config.allProfilePhotos.includes(photoPath)) {
                 config.allProfilePhotos.push(photoPath);

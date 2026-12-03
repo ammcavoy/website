@@ -516,17 +516,23 @@ class TabContentManager {
         let coverPhotoPath = '';
         const total = newPhotos.length + existingPhotos.length;
 
+        let savedBytes = 0;
         for (let i = 0; i < newPhotos.length; i++) {
-            showProgress(`Uploading photo ${i + 1}/${newPhotos.length}...`, 30 + (i / Math.max(total, 1)) * 40);
-
             const photo = newPhotos[i];
+            const base = 30 + (i / Math.max(total, 1)) * 40;
+
+            showProgress(`Preparing photo ${i + 1}/${newPhotos.length}...`, base);
+            const prepared = await prepareImageForUpload(photo);
+            savedBytes += prepared.originalBytes - prepared.bytes;
+
             const globalIndex = existingPhotos.length + i;
             const isCover = globalIndex === this.coverPhotoIndex;
-            const filename = isCover ? `cover-${stamp}.${fileExtension(photo)}` : `photo-${stamp}-${i + 1}.${fileExtension(photo)}`;
+            const filename = isCover ? `cover-${stamp}.${prepared.ext}` : `photo-${stamp}-${i + 1}.${prepared.ext}`;
             const photoPath = `${this.tabId}/${item.id}/${filename}`;
 
-            const photoBlob = await createBlob(await readFileAsBase64(photo));
-            treeItems.push({ path: photoPath, sha: photoBlob.sha, mode: '100644', type: 'blob' });
+            showProgress(`Uploading photo ${i + 1}/${newPhotos.length} (${formatBytes(prepared.bytes)}${prepared.resized ? `, was ${formatBytes(prepared.originalBytes)}` : ''})...`, base + 2);
+            const sha = await uploadFileBlob(photo, prepared);
+            treeItems.push({ path: photoPath, sha: sha, mode: '100644', type: 'blob' });
 
             finalPhotos.push(photoPath);
             if (isCover) coverPhotoPath = photoPath;
@@ -588,11 +594,11 @@ class TabContentManager {
         const commitMessage = this.editMode ? `Update ${label}: ${item.title}` : `Add ${label}: ${item.title}`;
         const newCommit = await commitTree(treeItems, commitMessage, message => showProgress(message, 90));
 
-        showProgress('Upload complete!', 100);
+        showProgress(savedBytes > 0 ? `Upload complete! Photos resized, ${formatBytes(savedBytes)} saved.` : 'Upload complete!', 100);
         setTimeout(() => {
             hideProgress();
             this.showSuccess(item, newCommit.sha);
-        }, 1000);
+        }, 1500);
     }
 
     getDataKey() {

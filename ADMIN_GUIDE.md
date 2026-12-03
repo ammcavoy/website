@@ -104,10 +104,11 @@ The local admin page still commits to the real repository on GitHub.
 - Check the browser console (F12) for specific error messages
 - Try refreshing the page and uploading again
 
-### Photos are too large / Upload is slow
-- Consider resizing photos before upload (recommended max 2-3MB per photo)
+### Photos are too large / Upload is slow / "Failed to fetch" mid-upload
+- Photos are resized in the browser before upload (longest edge 2000 px, JPEG 85%), so a 10 MB phone photo becomes well under 1 MB. You don't need to resize them yourself.
+- A dropped connection on one photo is retried automatically (up to 4 attempts). If the whole save still fails, just click **Save to GitHub** again: photos that already uploaded are not re-sent.
+- HEIC/HEIF photos can't be decoded by Chrome; export them as JPEG first (Safari handles them).
 - GPX files are small and should upload quickly
-- Upload time depends on the number and size of photos
 
 ## Tips
 

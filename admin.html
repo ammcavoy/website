@@ -511,18 +511,73 @@
         }
 
         .subtype-field {
-            display: flex;
-            gap: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 0.75rem;
             margin-bottom: 0.75rem;
-            align-items: flex-start;
+            background-color: #fafafa;
         }
 
-        .subtype-field input {
+        .subtype-field .subtype-row {
+            display: flex;
+            gap: 0.5rem;
+            align-items: flex-start;
+            margin-bottom: 0.5rem;
+        }
+
+        .subtype-field .subtype-row input[type="text"] {
             flex: 1;
         }
 
         .subtype-field .subtype-icon {
             width: 60px;
+            flex: 0 0 60px !important;
+        }
+
+        .subtype-field textarea {
+            width: 100%;
+            min-height: 60px;
+            font-family: inherit;
+            font-size: 0.95rem;
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            resize: vertical;
+        }
+
+        .subtype-field .subtype-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem 1.5rem;
+            align-items: center;
+            font-size: 0.9rem;
+            color: #555;
+        }
+
+        .subtype-field .subtype-cover {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .subtype-field .subtype-cover-thumb {
+            width: 96px;
+            height: 64px;
+            object-fit: cover;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+            background: #eee;
+        }
+
+        .subtype-field .subtype-cover-remove {
+            background: none;
+            border: 1px solid #dc3545;
+            color: #dc3545;
+            border-radius: 4px;
+            padding: 0.25rem 0.6rem;
+            cursor: pointer;
+            font-size: 0.85rem;
         }
 
         .remove-subtype-btn {
@@ -700,6 +755,7 @@
                         </div>
 
                         <h4>Subtypes (Categories)</h4>
+                        <small style="display: block; margin-bottom: 0.5rem; color: #666;">Each subtype can have a description and a cover photo. With a cover photo, its filtered page shows the description on the left and the photo on the right; without one, the tab header text is shown. An empty description falls back to the tab header text.</small>
                         <div id="subtypes-container"></div>
 
                         <button type="button" class="add-subtype-btn" onclick="addSubtypeField()">+ Add Subtype</button>

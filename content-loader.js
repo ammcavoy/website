@@ -49,10 +49,55 @@ async function loadTabConfig() {
         // Update page title and header
         document.getElementById('page-title').textContent = `${tabConfig.label} - Adam McAvoy`;
         document.getElementById('page-header-text').textContent = tabConfig.headerText || '';
+        renderTabHero();
     } catch (error) {
         console.error('Error loading tab config:', error);
         displayError('Failed to load tab configuration');
     }
+}
+
+// Sub-category hero: when a subtype with a cover photo is selected, show its
+// description on the left and the cover on the right instead of the plain
+// header text. A tab-level coverPhoto does the same for the "All" view.
+function renderTabHero() {
+    const hero = document.getElementById('tab-hero');
+    const headerText = document.getElementById('page-header-text');
+    if (!hero || !tabConfig) return;
+
+    const subtypeId = new URLSearchParams(window.location.search).get('subtype');
+    const subtype = subtypeId ? (tabConfig.subtypes || []).find(s => s.id === subtypeId) : null;
+
+    let title = '', description = '', image = '';
+    if (subtype && subtype.coverPhoto) {
+        title = subtype.label;
+        description = subtype.description || tabConfig.headerText || '';
+        image = subtype.coverPhoto;
+    } else if (!subtypeId && tabConfig.coverPhoto) {
+        title = tabConfig.label;
+        description = tabConfig.headerText || '';
+        image = tabConfig.coverPhoto;
+    }
+
+    if (!image) {
+        hero.style.display = 'none';
+        if (headerText) headerText.style.display = '';
+        return;
+    }
+
+    document.getElementById('tab-hero-title').textContent = title;
+    const descEl = document.getElementById('tab-hero-description');
+    descEl.innerHTML = '';
+    description.split(/\n\s*\n/).filter(p => p.trim()).forEach(text => {
+        const p = document.createElement('p');
+        p.textContent = text.trim();
+        descEl.appendChild(p);
+    });
+    const img = document.getElementById('tab-hero-image');
+    img.src = image;
+    img.alt = title;
+
+    hero.style.display = '';
+    if (headerText) headerText.style.display = 'none';
 }
 
 // Load content data from tab's data file

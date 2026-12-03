@@ -4,7 +4,7 @@
       "id": "indian-peaks2025",
       "title": "Indian Peaks Wilderness",
       "categories": [
-        "camping"
+        "backpacking"
       ],
       "startDate": "2025-09-12",
       "endDate": "2025-09-14",
@@ -180,7 +180,7 @@
       "id": "lincoln-ski-14er2025",
       "title": "Mount Lincoln",
       "categories": [
-        "backcountry-lines",
+        "skiing",
         "14ers"
       ],
       "date": "2025-04-26",
@@ -206,7 +206,7 @@
       "id": "moab-climbing2025",
       "title": "Exploring Moab",
       "categories": [
-        "camping"
+        "backpacking"
       ],
       "startDate": "2025-04-11",
       "endDate": "2025-04-13",
@@ -249,7 +249,7 @@
       "id": "bettybearhut2025",
       "title": "Betty Bear Hut",
       "categories": [
-        "backcountry-lines",
+        "skiing",
         "hut-trips"
       ],
       "startDate": "2025-01-06",
@@ -294,7 +294,7 @@
       "id": "fourpassloop2024",
       "title": "Four Pass Loop",
       "categories": [
-        "camping"
+        "backpacking"
       ],
       "startDate": "2024-09-09",
       "endDate": "2024-09-12",
@@ -345,7 +345,7 @@
       "id": "sectionhousehut2024",
       "title": "Section House Hut",
       "categories": [
-        "backcountry-lines",
+        "skiing",
         "hut-trips"
       ],
       "startDate": "2024-04-06",
@@ -417,7 +417,7 @@
       "id": "westonpasshut2024",
       "title": "Weston Pass Hut",
       "categories": [
-        "backcountry-lines",
+        "skiing",
         "hut-trips"
       ],
       "startDate": "2024-02-17",
@@ -453,8 +453,8 @@
       "id": "sopris2024",
       "title": "Mount Sopris Camp and Ski",
       "categories": [
-        "camping",
-        "backcountry-lines"
+        "backpacking",
+        "skiing"
       ],
       "startDate": "2024-06-01",
       "endDate": "2024-06-02",
@@ -521,7 +521,7 @@
       "id": "grays-and-torreys14er2022",
       "title": "Grays and Torreys",
       "categories": [
-        "camping",
+        "backpacking",
         "14ers"
       ],
       "startDate": "2022-09-04",
@@ -548,7 +548,7 @@
       "id": "goodwin-green-hut2023",
       "title": "Goodwin Greene Hut",
       "categories": [
-        "backcountry-lines",
+        "skiing",
         "hut-trips"
       ],
       "startDate": "2023-03-17",
@@ -582,7 +582,7 @@
       "id": "quandary-ski14er2023",
       "title": "Quandary Peak",
       "categories": [
-        "backcountry-lines",
+        "skiing",
         "14ers"
       ],
       "date": "2023-06-18",
@@ -601,7 +601,7 @@
       "id": "democrat-ski14er2024",
       "title": "Mount Democrat",
       "categories": [
-        "backcountry-lines",
+        "skiing",
         "14ers"
       ],
       "date": "2024-05-27",
@@ -619,7 +619,7 @@
       "id": "2026-canyonlands-backpacking",
       "title": "Canyonlands Backpacking",
       "categories": [
-        "camping"
+        "backpacking"
       ],
       "startDate": "2026-05-16",
       "endDate": "2026-05-18",
@@ -658,7 +658,7 @@
       "id": "2026-la-plata-14er",
       "title": "La Plata",
       "categories": [
-        "camping",
+        "backpacking",
         "14ers"
       ],
       "startDate": "2026-06-12",
@@ -682,7 +682,7 @@
       "id": "2026-uncompagre-14er",
       "title": "Uncompagre Peak",
       "categories": [
-        "camping",
+        "backpacking",
         "14ers"
       ],
       "startDate": "2026-07-02",

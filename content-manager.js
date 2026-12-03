@@ -424,7 +424,7 @@ class TabContentManager {
 
         // Get dates
         let dateData = {};
-        const needsRange = categories.some(cat => ['camping', 'hut-trips', 'other'].includes(cat));
+        const needsRange = subtypesNeedDateRange(this.tabConfig, categories);
         if (needsRange) {
             dateData.startDate = document.getElementById(`${this.tabId}-start-date`).value;
             dateData.endDate = document.getElementById(`${this.tabId}-end-date`).value;

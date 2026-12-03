@@ -506,7 +506,7 @@ function displayTabsList() {
 
         const subtypesHtml = tab.subtypes && tab.subtypes.length > 0
             ? `<div class="tab-subtypes">
-                ${tab.subtypes.map(st => `<span class="subtype-badge">${st.icon || ''} ${st.label}</span>`).join('')}
+                ${tab.subtypes.map(st => `<span class="subtype-badge" title="${st.coverPhoto ? 'Has cover photo' : 'No cover photo'}">${st.icon || ''} ${st.label}${st.coverPhoto ? ' 📷' : ''}</span>`).join('')}
                </div>`
             : '<div class="tab-subtypes"><span style="color: #999;">No subtypes</span></div>';
 
@@ -580,28 +580,59 @@ function addSubtypeField(subtype = null) {
 
     const field = document.createElement('div');
     field.className = 'subtype-field';
+    const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const cover = subtype?.coverPhoto || '';
+    field.dataset.existingCover = cover;
+    field.dataset.removeCover = 'false';
     field.innerHTML = `
-        <input type="text"
-               class="subtype-icon"
-               placeholder="Icon"
-               value="${subtype?.icon || ''}"
-               data-field="icon">
-        <input type="text"
-               class="subtype-id"
-               placeholder="Subtype ID (e.g., web-apps)"
-               value="${subtype?.id || ''}"
-               data-field="id"
-               required>
-        <input type="text"
-               class="subtype-label"
-               placeholder="Subtype Label (e.g., Web Apps)"
-               value="${subtype?.label || ''}"
-               data-field="label"
-               required>
-        <button type="button" class="remove-subtype-btn" onclick="removeSubtypeField(this)">Remove</button>
+        <div class="subtype-row">
+            <input type="text" class="subtype-icon" placeholder="Icon" value="${esc(subtype?.icon)}" data-field="icon">
+            <input type="text" class="subtype-id" placeholder="Subtype ID (e.g., web-apps)" value="${esc(subtype?.id)}" data-field="id" required>
+            <input type="text" class="subtype-label" placeholder="Subtype Label (e.g., Web Apps)" value="${esc(subtype?.label)}" data-field="label" required>
+            <button type="button" class="remove-subtype-btn" onclick="removeSubtypeField(this)">Remove</button>
+        </div>
+        <textarea data-field="description" placeholder="Description shown beside this subtype's cover photo (blank = use the tab header text)">${esc(subtype?.description)}</textarea>
+        <div class="subtype-options">
+            <label style="display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; font-weight: normal; color: inherit;">
+                <input type="checkbox" data-field="dateRange" ${subtype?.dateRange ? 'checked' : ''}> Items use a start/end date range
+            </label>
+            <div class="subtype-cover">
+                <img class="subtype-cover-thumb" src="${esc(cover)}" alt="" style="${cover ? '' : 'display: none;'}">
+                <span class="subtype-cover-status">${cover ? 'Cover photo set' : 'No cover photo'}</span>
+                <input type="file" accept="image/*" data-field="coverFile" style="width: auto;" onchange="previewSubtypeCover(this)">
+                <button type="button" class="subtype-cover-remove" onclick="removeSubtypeCover(this)" style="${cover ? '' : 'display: none;'}">Remove cover</button>
+            </div>
+        </div>
     `;
 
     container.appendChild(field);
+}
+
+// A new cover file was chosen for a subtype row: preview it
+function previewSubtypeCover(input) {
+    const field = input.closest('.subtype-field');
+    const file = input.files && input.files[0];
+    const thumb = field.querySelector('.subtype-cover-thumb');
+    const status = field.querySelector('.subtype-cover-status');
+    const removeBtn = field.querySelector('.subtype-cover-remove');
+    if (!file) return;
+    field.dataset.removeCover = 'false';
+    thumb.src = URL.createObjectURL(file);
+    thumb.style.display = '';
+    status.textContent = `${file.name} (new, uploads on save)`;
+    removeBtn.style.display = '';
+}
+
+// Remove a subtype's cover (the file is deleted from the repo on save)
+function removeSubtypeCover(button) {
+    const field = button.closest('.subtype-field');
+    field.dataset.removeCover = 'true';
+    field.querySelector('[data-field="coverFile"]').value = '';
+    const thumb = field.querySelector('.subtype-cover-thumb');
+    thumb.removeAttribute('src');
+    thumb.style.display = 'none';
+    field.querySelector('.subtype-cover-status').textContent = field.dataset.existingCover ? 'Cover photo will be removed on save' : 'No cover photo';
+    button.style.display = 'none';
 }
 
 // Remove a subtype field
@@ -645,10 +676,16 @@ document.addEventListener('DOMContentLoaded', () => {
             // Collect subtypes. Any invalid row aborts the save (a `return`
             // inside forEach would only skip that row and save the rest).
             const subtypes = [];
+            const coverJobs = []; // { subtype, file, oldPath, remove }
             for (const field of document.querySelectorAll('.subtype-field')) {
                 const icon = field.querySelector('[data-field="icon"]').value.trim();
                 const id = field.querySelector('[data-field="id"]').value.trim();
                 const label = field.querySelector('[data-field="label"]').value.trim();
+                const description = field.querySelector('[data-field="description"]').value.trim();
+                const dateRange = field.querySelector('[data-field="dateRange"]').checked;
+                const coverFile = field.querySelector('[data-field="coverFile"]').files[0] || null;
+                const existingCover = field.dataset.existingCover || '';
+                const removeCover = field.dataset.removeCover === 'true';
 
                 if (!id && !label) continue; // empty row
                 if (!id || !label) {
@@ -663,13 +700,20 @@ document.addEventListener('DOMContentLoaded', () => {
                     alert(`Subtype ID "${id}" is used twice`);
                     return;
                 }
-                subtypes.push({ id, label, icon });
+                const subtype = { id, label, icon, description, coverPhoto: removeCover ? '' : existingCover, dateRange };
+                subtypes.push(subtype);
+                if (coverFile || (removeCover && existingCover)) {
+                    coverJobs.push({ subtype, file: coverFile, oldPath: existingCover, remove: removeCover && !coverFile });
+                }
             }
 
+            // Keep keys the form doesn't edit (dataKey, coverPhoto, ...) when editing
+            const existingTab = editingTabIndex >= 0 ? tabsConfig.tabs[editingTabIndex] : {};
             const tab = {
+                ...existingTab,
                 id: tabId,
                 label: tabLabel,
-                dataFile: `${tabId}/${tabId}.json`,
+                dataFile: existingTab.dataFile || `${tabId}/${tabId}.json`,
                 enabled: tabEnabled,
                 headerText: tabHeaderText,
                 subtypes: subtypes
@@ -689,7 +733,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     tabsConfig.tabs.push(tab);
                 }
 
-                await saveTabsConfig();
+                await saveTabsConfig(coverJobs, tabId);
                 displayTabsList();
                 cancelTabEdit();
                 alert('Tab saved successfully!');
@@ -701,7 +745,9 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // Save tabs config to GitHub
-async function saveTabsConfig() {
+// coverJobs: subtype cover photos to upload or remove for tab `tabId`
+// ({ subtype, file, oldPath, remove }). Covers live in <tab>/covers/.
+async function saveTabsConfig(coverJobs = [], tabId = '') {
     if (!githubToken) {
         throw new Error('Please save your GitHub token first');
     }
@@ -710,14 +756,31 @@ async function saveTabsConfig() {
     showProgress('Saving tabs configuration...', 0);
 
     try {
-        showProgress('Uploading configuration...', 30);
-        const configBlob = await createBlob(encodeBase64Utf8(JSON.stringify(tabsConfig, null, 2)));
+        const treeItems = [];
+        const coverDir = `${tabId}/covers/`;
+        const stamp = Date.now();
 
-        await commitTree(
-            [{ path: 'tabs-config.json', sha: configBlob.sha, mode: '100644', type: 'blob' }],
-            'Update tabs configuration',
-            message => showProgress(message, 70)
-        );
+        for (let i = 0; i < coverJobs.length; i++) {
+            const job = coverJobs[i];
+            if (job.file) {
+                showProgress(`Uploading cover photo for ${job.subtype.label}...`, 10 + (i / coverJobs.length) * 40);
+                const prepared = await prepareImageForUpload(job.file);
+                const path = `${coverDir}${job.subtype.id}-${stamp}.${prepared.ext}`;
+                const sha = await uploadFileBlob(job.file, prepared);
+                treeItems.push({ path: path, sha: sha, mode: '100644', type: 'blob' });
+                job.subtype.coverPhoto = path;
+            }
+            // Delete the previous file when replaced or removed, but only our own covers
+            if (job.oldPath && job.oldPath !== job.subtype.coverPhoto && job.oldPath.startsWith(coverDir)) {
+                treeItems.push({ path: job.oldPath, sha: null, mode: '100644', type: 'blob' });
+            }
+        }
+
+        showProgress('Uploading configuration...', 55);
+        const configBlob = await createBlob(encodeBase64Utf8(JSON.stringify(tabsConfig, null, 2)));
+        treeItems.push({ path: 'tabs-config.json', sha: configBlob.sha, mode: '100644', type: 'blob' });
+
+        await commitTree(treeItems, 'Update tabs configuration', message => showProgress(message, 80));
 
         showProgress('Complete!', 100);
         setTimeout(() => hideProgress(), 1000);

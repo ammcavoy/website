@@ -224,8 +224,8 @@ function updateDateFieldsForTab(tabId) {
     const selectedCategories = Array.from(document.querySelectorAll(`input[name="${tabId}-categories"]:checked`))
         .map(cb => cb.value);
 
-    // Categories that need date range
-    const needsRange = selectedCategories.some(cat => ['camping', 'hut-trips', 'other'].includes(cat));
+    // Categories that need a date range (subtype.dateRange in tabs-config.json)
+    const needsRange = subtypesNeedDateRange(tabManagers[tabId]?.tabConfig, selectedCategories);
 
     document.getElementById(`${tabId}-single-date-group`).style.display = needsRange ? 'none' : 'block';
     document.getElementById(`${tabId}-date-range-group`).style.display = needsRange ? 'block' : 'none';
@@ -235,6 +235,12 @@ function updateDateFieldsForTab(tabId) {
     const endDateField = document.getElementById(`${tabId}-end-date`);
     if (startDateField) startDateField.required = needsRange;
     if (endDateField) endDateField.required = needsRange;
+}
+
+// True when any selected category is a subtype flagged dateRange
+function subtypesNeedDateRange(tabConfig, selectedCategories) {
+    const subtypes = (tabConfig && tabConfig.subtypes) || [];
+    return selectedCategories.some(cat => subtypes.some(st => st.id === cat && st.dateRange === true));
 }
 
 // Initialize when DOM is ready

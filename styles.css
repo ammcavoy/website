@@ -260,6 +260,44 @@ body {
     color: #666;
 }
 
+/* Sub-category hero (content.html): description left, cover photo right */
+.tab-hero {
+    background-color: var(--white);
+    padding: 2.5rem 0 1rem;
+}
+
+.tab-hero-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 2.5rem;
+    align-items: center;
+}
+
+.tab-hero-text h2 {
+    font-size: 2.2rem;
+    color: var(--primary-color);
+    margin-bottom: 1rem;
+}
+
+.tab-hero-text p {
+    color: #666;
+    font-size: 1.05rem;
+    margin-bottom: 1rem;
+}
+
+.tab-hero-photo {
+    margin: 0;
+}
+
+.tab-hero-photo img {
+    display: block;
+    width: 100%;
+    height: 460px;
+    object-fit: cover;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
 /* Generic content grid - works for all tabs */
 .content-grid,
 .adventures-grid {
@@ -905,6 +943,19 @@ footer {
 
     .adventures-grid {
         grid-template-columns: 1fr;
+    }
+
+    .tab-hero-inner {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+    }
+
+    .tab-hero-photo {
+        order: -1;
+    }
+
+    .tab-hero-photo img {
+        height: 260px;
     }
 
     .contact-layout {

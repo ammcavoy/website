@@ -10,27 +10,42 @@
         {
           "id": "day-hikes",
           "label": "Day Hikes",
-          "icon": ""
+          "icon": "",
+          "description": "",
+          "coverPhoto": "",
+          "dateRange": false
         },
         {
-          "id": "camping",
-          "label": "Camping",
-          "icon": ""
+          "id": "backpacking",
+          "label": "Backpacking",
+          "icon": "",
+          "description": "",
+          "coverPhoto": "",
+          "dateRange": true
         },
         {
-          "id": "backcountry-lines",
-          "label": "Backcountry Lines",
-          "icon": ""
+          "id": "skiing",
+          "label": "Skiing",
+          "icon": "",
+          "description": "",
+          "coverPhoto": "",
+          "dateRange": false
         },
         {
           "id": "hut-trips",
           "label": "Hut Trips",
-          "icon": ""
+          "icon": "",
+          "description": "",
+          "coverPhoto": "",
+          "dateRange": true
         },
         {
           "id": "14ers",
           "label": "14ers",
-          "icon": ""
+          "icon": "",
+          "description": "",
+          "coverPhoto": "",
+          "dateRange": false
         }
       ]
     },

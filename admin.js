@@ -80,7 +80,7 @@ async function loadSiteConfig() {
 
 // Validate and save a GitHub token.
 // Only fine-grained tokens are accepted, and they must have write (push)
-// access to the pinned repository and to no other repository.
+// access to the pinned repository.
 async function saveToken() {
     const token = document.getElementById('github-token').value.trim();
     const repoName = `${githubConfig.owner}/${githubConfig.repo}`;
@@ -113,35 +113,14 @@ async function saveToken() {
             throw new Error(`Token does not have write access to ${repoName}. Grant Contents: Read and write.`);
         }
 
-        // 2. Advisory only: GitHub gives no reliable way for a client to prove
-        //    a fine-grained token cannot write elsewhere. /user/repos lists every
-        //    repo the account owns whatever the token was granted, and the
-        //    per-repo `permissions` may describe the account rather than the
-        //    token. So this never blocks; the real protection is the URL guard
-        //    in githubAPI(), which refuses requests outside the pinned repo.
-        let note = '';
-        try {
-            const listResponse = await fetch(`${GITHUB_API_ROOT}/user/repos?per_page=100&affiliation=owner,collaborator,organization_member`, {
-                headers: tokenHeaders(token)
-            });
-            if (listResponse.ok) {
-                const repos = await listResponse.json();
-                const others = repos
-                    .filter(r => r.full_name.toLowerCase() !== repoName.toLowerCase())
-                    .filter(r => r.permissions && (r.permissions.push || r.permissions.maintain || r.permissions.admin))
-                    .map(r => r.full_name);
-                if (others.length > 0) {
-                    console.warn(`GitHub lists ${others.length} other repo(s) as writable for this token. If the token was created for ${repoName} only, this is a quirk of the listing. The admin blocks writes outside ${repoName} regardless.`, others);
-                    note = ' Check the browser console if you want to verify the token scope.';
-                }
-            }
-        } catch (error) {
-            console.warn('Could not list token repositories', error);
-        }
+        // There is deliberately no "can it reach other repos" check: GitHub's
+        // /user/repos listing describes the account, not the token (verified
+        // 2026-12-02), so a client cannot tell. Writes outside the pinned repo
+        // are prevented by the URL guard in githubAPI() instead.
 
         githubToken = token;
         localStorage.setItem('github-token', token);
-        showTokenStatus(`✓ Connected to ${repoName} (fine-grained token).${note}`, 'success');
+        showTokenStatus(`✓ Connected to ${repoName} (fine-grained token)`, 'success');
 
     } catch (error) {
         showTokenStatus(`Error: ${error.message}`, 'error');
@@ -171,13 +150,11 @@ function loadGitHubConfig() {
 
 // GitHub API Helper
 
-// Returns true when the URL targets the pinned repository (or the token
-// validation endpoint). Everything else is refused before any request is made.
+// Returns true when the URL targets the pinned repository. Everything else
+// is refused before any request is made.
 function isAllowedGitHubUrl(url) {
     const repoBase = `${GITHUB_API_ROOT}/repos/${githubConfig.owner}/${githubConfig.repo}`;
-    if (url === repoBase || url.startsWith(`${repoBase}/`)) return true;
-    if (url === `${GITHUB_API_ROOT}/user/repos` || url.startsWith(`${GITHUB_API_ROOT}/user/repos?`)) return true;
-    return false;
+    return url === repoBase || url.startsWith(`${repoBase}/`);
 }
 
 async function githubAPI(endpoint, options = {}) {

@@ -13,7 +13,7 @@ The admin page commits straight to the `ammcavoy/website` repository, which is f
 5. **Repository access**: **Only select repositories** → choose `website`
 6. **Permissions → Repository permissions → Contents: Read and write**. Leave everything else at "No access". (GitHub adds Metadata: read automatically.)
 7. Generate the token and copy it. It starts with `github_pat_`.
-8. Open `admin.html`, paste the token, click **Save Token**. The page checks that the token has write access to `ammcavoy/website` and to nothing else, then shows "✓ Connected".
+8. Open `admin.html`, paste the token, click **Save Token**. The page checks that the token has write access to `ammcavoy/website`, then shows "✓ Connected". (It cannot verify that the token reaches no other repository; GitHub doesn't expose that. The admin refuses to send requests to any other repository regardless.)
 
 **Security notes**
 - The token is stored in your browser's localStorage only. Revoke it at any time at https://github.com/settings/personal-access-tokens.
@@ -89,8 +89,8 @@ The local admin page still commits to the real repository on GitHub.
 ### "Only fine-grained tokens are accepted"
 - You pasted a classic token. Create a fine-grained one as described above.
 
-### "Token does not have write access" / "Token must be restricted to … only"
-- The token's Contents permission is read-only, or it was granted to more than one repository. Create a new one with only `website` selected and Contents: Read and write.
+### "Token does not have write access"
+- The token's Contents permission is read-only, or it was not granted to `website`. Create a new one with `website` selected and Contents: Read and write.
 
 ### "The repository changed while you were saving"
 - Someone (or another admin tab) pushed between your page load and your save. Reload the page and save again; nothing was written.

@@ -172,20 +172,18 @@ function switchAdminTab(tab) {
     document.querySelectorAll('.admin-tab-btn').forEach(btn => btn.classList.remove('active'));
     document.querySelectorAll('.admin-section').forEach(section => section.style.display = 'none');
 
-    // Find and activate the button that was clicked
-    const clickedBtn = event?.target;
-    if (clickedBtn) {
-        clickedBtn.classList.add('active');
-    }
+    // Highlight the matching button (static buttons and the dynamic
+    // "Manage <Tab>" buttons all use the id admin-tab-btn-<tab>)
+    const btn = document.getElementById(`admin-tab-btn-${tab}`);
+    if (btn) btn.classList.add('active');
 
-    if (tab === 'home') {
-        document.getElementById('admin-home-section').style.display = 'block';
+    if (tab === 'home' || tab === 'contact') {
+        // Both forms edit home-config.json
+        document.getElementById(`admin-${tab}-section`).style.display = 'block';
         loadHomeConfig();
     } else if (tab === 'tabs') {
         document.getElementById('admin-tabs-section').style.display = 'block';
         loadTabsConfig();
-    } else if (tab === 'adventure') {
-        document.getElementById('admin-adventure-section').style.display = 'block';
     } else {
         // Handle dynamic tab sections
         const sectionId = `admin-${tab}-section`;
@@ -512,10 +510,8 @@ function populateHomeForm() {
     document.getElementById('home-specialties').value = homeConfig.professionalBackground?.specialties || '';
     document.getElementById('home-technologies').value = homeConfig.professionalBackground?.technologies || '';
 
-    document.getElementById('home-email').value = homeConfig.contact?.email || '';
-    document.getElementById('home-phone').value = homeConfig.contact?.phone || '';
-    document.getElementById('home-location').value = homeConfig.contact?.location || '';
     document.getElementById('home-contact-intro').value = homeConfig.contactIntro || '';
+    populateContactImageSelect(homeConfig.contactImage || '');
 
     // Initialize photo collection
     homePhotos = [...(homeConfig.allProfilePhotos || homeConfig.profilePhotos || [])];
@@ -743,48 +739,69 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-// Handle home form submission
+// Handle Home / Contact form submission
 document.addEventListener('DOMContentLoaded', () => {
-    const homeForm = document.getElementById('home-form');
-    if (homeForm) {
-        console.log('Home form found, attaching submit handler');
-        homeForm.addEventListener('submit', async function(e) {
+    // The Home and Contact forms both write the whole of home-config.json.
+    // Every field of both forms stays in the DOM, so collectHomeConfig() can
+    // read everything whichever form was submitted.
+    [['home-form', 'Home page'], ['contact-admin-form', 'Contact page']].forEach(([formId, label]) => {
+        const form = document.getElementById(formId);
+        if (!form) return;
+        form.addEventListener('submit', async function(e) {
             e.preventDefault();
-            console.log('Home form submitted');
-
-            const updatedConfig = {
-                allProfilePhotos: homePhotos, // All photos in collection
-                selectedProfilePhotos: homeConfig?.selectedProfilePhotos || [],
-                tagline: document.getElementById('home-tagline').value.trim(),
-                about: document.getElementById('home-about').value.trim(),
-                professionalBackground: {
-                    current: document.getElementById('home-current').value.trim(),
-                    education: document.getElementById('home-education').value.trim(),
-                    specialties: document.getElementById('home-specialties').value.trim(),
-                    technologies: document.getElementById('home-technologies').value.trim()
-                },
-                contact: {
-                    email: document.getElementById('home-email').value.trim(),
-                    phone: document.getElementById('home-phone').value.trim(),
-                    location: document.getElementById('home-location').value.trim()
-                },
-                // Contact page (contact.html). The image has no admin control yet,
-                // so carry the existing value through unchanged.
-                contactIntro: document.getElementById('home-contact-intro').value.trim(),
-                contactImage: homeConfig?.contactImage || ''
-            };
-
             try {
-                await saveHomeConfig(updatedConfig, newHomePhotos, homePhotosToDelete);
-                alert('Home page updated successfully!');
+                await saveHomeConfig(collectHomeConfig(), newHomePhotos, homePhotosToDelete);
+                alert(`${label} updated successfully!`);
                 // Reload to show new photos
                 await loadHomeConfig();
             } catch (error) {
-                alert('Error saving home page: ' + error.message);
+                alert(`Error saving ${label.toLowerCase()}: ` + error.message);
             }
         });
-    }
+    });
 });
+
+// Read every home-config.json field from the Home and Contact admin forms
+function collectHomeConfig() {
+    const value = id => document.getElementById(id).value.trim();
+    return {
+        allProfilePhotos: homePhotos, // All photos in collection
+        selectedProfilePhotos: homeConfig?.selectedProfilePhotos || [],
+        tagline: value('home-tagline'),
+        about: value('home-about'),
+        professionalBackground: {
+            current: value('home-current'),
+            education: value('home-education'),
+            specialties: value('home-specialties'),
+            technologies: value('home-technologies')
+        },
+        // contact.html
+        contactImage: document.getElementById('home-contact-image').value || '',
+        contactIntro: value('home-contact-intro')
+    };
+}
+
+// Fill the contact-page photo select from the saved profile photo collection
+function populateContactImageSelect(current) {
+    const select = document.getElementById('home-contact-image');
+    if (!select) return;
+    select.innerHTML = '<option value="">None</option>';
+
+    (homeConfig?.allProfilePhotos || []).forEach(path => {
+        const option = document.createElement('option');
+        option.value = path;
+        option.textContent = path.split('/').pop();
+        select.appendChild(option);
+    });
+
+    if (current && !Array.from(select.options).some(o => o.value === current)) {
+        const option = document.createElement('option');
+        option.value = current;
+        option.textContent = `${current} (current)`;
+        select.appendChild(option);
+    }
+    select.value = current;
+}
 
 // Save home config to GitHub
 async function saveHomeConfig(config, newPhotos = [], photosToDelete = []) {

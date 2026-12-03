@@ -1,7 +1,8 @@
 // Contact page: a mail form that POSTs JSON to `contact.endpoint` from
 // site-config.json (a Formspree-style relay). When no endpoint is configured,
 // it falls back to opening the visitor's mail app with a pre-filled message to
-// the contact email from home-config.json.
+// `contact.email` from the same file. home-config.json supplies the intro text
+// and the photo beside the form.
 //
 // Ported from abe_website/contact.js on 2026-12-02 without the subject /
 // purchase-a-piece mode.
@@ -26,7 +27,7 @@
         ]);
 
         state.endpoint = (site.contact && site.contact.endpoint) || '';
-        state.toEmail = (home.contact && home.contact.email) || '';
+        state.toEmail = (site.contact && site.contact.email) || '';
 
         renderIntro(home);
         el('contact-form').addEventListener('submit', handleSubmit);

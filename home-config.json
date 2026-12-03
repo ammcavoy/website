@@ -15,11 +15,6 @@
     "specialties": "Backend Development, API Design, Data Pipeline Engineering, Full-Stack Development, CI/CD Automation",
     "technologies": "Java, Python, TypeScript, JavaScript, SQL, React, Flask, Spring Boot, PostgreSQL, Redis, AWS (ECS, S3), Jenkins, GitHub Actions, Git, Linux, Electron"
   },
-  "contact": {
-    "email": "Adam@mcavoys.org",
-    "phone": "xxxxxxxxxxx",
-    "location": "Denver, Colorado"
-  },
   "contactIntro": "",
   "contactImage": "photos/profile-2.jpg"
 }

@@ -697,41 +697,6 @@ body {
     color: #333;
 }
 
-/* Contact Section */
-.contact {
-    padding: 5rem 0;
-    background-color: var(--white);
-}
-
-.contact h2 {
-    font-size: 2.5rem;
-    margin-bottom: 2rem;
-    color: var(--primary-color);
-    text-align: center;
-}
-
-.contact-info {
-    max-width: 600px;
-    margin: 0 auto;
-    text-align: center;
-}
-
-.contact-info p {
-    font-size: 1.1rem;
-    margin: 1rem 0;
-}
-
-.contact-info a {
-    color: var(--primary-color);
-    text-decoration: none;
-    font-weight: 500;
-}
-
-.contact-info a:hover {
-    color: var(--secondary-color);
-    text-decoration: underline;
-}
-
 /* Contact Page (contact.html) */
 .contact-page {
     padding: 3rem 0 5rem;

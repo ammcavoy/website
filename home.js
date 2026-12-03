@@ -43,18 +43,6 @@ async function loadHomeContent() {
             }
         }
 
-        // Update contact info
-        if (config.contact) {
-            const contactInfo = document.querySelector('.contact-info');
-            if (contactInfo) {
-                contactInfo.innerHTML = `
-                    <p><strong>Email:</strong> <a href="mailto:${config.contact.email}">${config.contact.email}</a></p>
-                    <p><strong>Phone:</strong> ${config.contact.phone}</p>
-                    <p><strong>Location:</strong> ${config.contact.location}</p>
-                `;
-            }
-        }
-
     } catch (error) {
         console.error('Error loading home page content:', error);
     }

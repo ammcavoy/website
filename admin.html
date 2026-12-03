@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin - Add Adventure</title>
+    <title>Admin - Adam McAvoy</title>
     <link rel="stylesheet" href="styles.css">
     <style>
         .admin-container {
@@ -644,8 +644,9 @@
         </div>
 
         <div class="admin-tabs" id="admin-tab-buttons">
-            <button class="admin-tab-btn" onclick="switchAdminTab('home')">Edit Home Page</button>
-            <button class="admin-tab-btn" onclick="switchAdminTab('tabs')">Manage Tabs</button>
+            <button class="admin-tab-btn" id="admin-tab-btn-home" onclick="switchAdminTab('home')">Edit Home Page</button>
+            <button class="admin-tab-btn" id="admin-tab-btn-contact" onclick="switchAdminTab('contact')">Edit Contact Page</button>
+            <button class="admin-tab-btn" id="admin-tab-btn-tabs" onclick="switchAdminTab('tabs')">Manage Tabs</button>
             <!-- Dynamic tab admin buttons will be inserted here by admin-dynamic.js -->
         </div>
 
@@ -764,32 +765,36 @@
                     <input type="text" id="home-technologies" placeholder="e.g., Spring, React, PostgreSQL, AWS, Linux" required>
                 </div>
 
-                <h3>Contact Information</h3>
-
-                <div class="form-group">
-                    <label for="home-email">Email *</label>
-                    <input type="email" id="home-email" placeholder="e.g., your@email.com" required>
-                </div>
-
-                <div class="form-group">
-                    <label for="home-phone">Phone *</label>
-                    <input type="tel" id="home-phone" placeholder="e.g., (123) 456-7890" required>
-                </div>
-
-                <div class="form-group">
-                    <label for="home-location">Location *</label>
-                    <input type="text" id="home-location" placeholder="e.g., City, State" required>
-                </div>
-
-                <h3>Contact Page</h3>
-
-                <div class="form-group">
-                    <label for="home-contact-intro">Contact Page Intro <small>(optional)</small></label>
-                    <textarea id="home-contact-intro" rows="4" placeholder="Short text shown above the contact form"></textarea>
-                    <small>Shown on contact.html above the form. Leave blank to hide it. The photo beside the form is set in home-config.json (contactImage).</small>
-                </div>
+                <p style="font-size: 0.9rem; color: #666;">The contact page is edited under <strong>Edit Contact Page</strong>. Both save to the same <code>home-config.json</code>.</p>
 
                 <button type="submit" class="submit-btn">Save Home Page Changes</button>
+            </form>
+        </div>
+
+        <!-- Contact Page Editing Section (shares home-config.json with the home form) -->
+        <div id="admin-contact-section" class="admin-section" style="display: none;">
+            <h2>Edit Contact Page</h2>
+            <p>The photo shown beside the contact form and the intro text above it.</p>
+
+            <form id="contact-admin-form">
+                <h3>Contact Page Content</h3>
+
+                <div class="form-group">
+                    <label for="home-contact-image">Photo Beside the Form <small>(optional)</small></label>
+                    <select id="home-contact-image">
+                        <option value="">None</option>
+                    </select>
+                    <small>Choose from the profile photo collection on the Home page. Upload new photos there and save first; they appear here afterwards.</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="home-contact-intro">Intro Text <small>(optional)</small></label>
+                    <textarea id="home-contact-intro" rows="4" placeholder="Shown above the contact form. Leave blank to hide it."></textarea>
+                </div>
+
+                <p style="font-size: 0.9rem; color: #666;">The form sends through the relay endpoint in <code>site-config.json</code> (<code>contact.endpoint</code>, currently Formspree). The fallback address shown when sending fails is <code>contact.email</code> in the same file. Neither is editable here.</p>
+
+                <button type="submit" class="submit-btn">Save Contact Page Changes</button>
             </form>
         </div>
 

@@ -113,29 +113,35 @@ async function saveToken() {
             throw new Error(`Token does not have write access to ${repoName}. Grant Contents: Read and write.`);
         }
 
-        // 2. The token must not be able to WRITE to any other repository.
-        //    /user/repos lists every repo the account owns (public ones are
-        //    visible to any token), so being listed proves nothing; the
-        //    per-repo `permissions` object reflects what this token can do.
-        const listResponse = await fetch(`${GITHUB_API_ROOT}/user/repos?per_page=100&affiliation=owner,collaborator,organization_member`, {
-            headers: tokenHeaders(token)
-        });
-        if (listResponse.ok) {
-            const repos = await listResponse.json();
-            const writable = repos
-                .filter(r => r.full_name.toLowerCase() !== repoName.toLowerCase())
-                .filter(r => r.permissions && (r.permissions.push || r.permissions.maintain || r.permissions.admin))
-                .map(r => r.full_name);
-            if (writable.length > 0) {
-                throw new Error(`Token must be restricted to ${repoName} only. It can also write to: ${writable.slice(0, 3).join(', ')}${writable.length > 3 ? ', …' : ''}`);
+        // 2. Advisory only: GitHub gives no reliable way for a client to prove
+        //    a fine-grained token cannot write elsewhere. /user/repos lists every
+        //    repo the account owns whatever the token was granted, and the
+        //    per-repo `permissions` may describe the account rather than the
+        //    token. So this never blocks; the real protection is the URL guard
+        //    in githubAPI(), which refuses requests outside the pinned repo.
+        let note = '';
+        try {
+            const listResponse = await fetch(`${GITHUB_API_ROOT}/user/repos?per_page=100&affiliation=owner,collaborator,organization_member`, {
+                headers: tokenHeaders(token)
+            });
+            if (listResponse.ok) {
+                const repos = await listResponse.json();
+                const others = repos
+                    .filter(r => r.full_name.toLowerCase() !== repoName.toLowerCase())
+                    .filter(r => r.permissions && (r.permissions.push || r.permissions.maintain || r.permissions.admin))
+                    .map(r => r.full_name);
+                if (others.length > 0) {
+                    console.warn(`GitHub lists ${others.length} other repo(s) as writable for this token. If the token was created for ${repoName} only, this is a quirk of the listing. The admin blocks writes outside ${repoName} regardless.`, others);
+                    note = ' Check the browser console if you want to verify the token scope.';
+                }
             }
-        } else {
-            console.warn('Could not list token repositories; skipping the single-repo check', listResponse.status);
+        } catch (error) {
+            console.warn('Could not list token repositories', error);
         }
 
         githubToken = token;
         localStorage.setItem('github-token', token);
-        showTokenStatus(`✓ Connected to ${repoName} (fine-grained token)`, 'success');
+        showTokenStatus(`✓ Connected to ${repoName} (fine-grained token).${note}`, 'success');
 
     } catch (error) {
         showTokenStatus(`Error: ${error.message}`, 'error');

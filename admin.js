@@ -3,11 +3,15 @@
 
 // Core System Variables
 let githubToken = '';
-let githubConfig = {
-    owner: '',
-    repo: '',
-    branch: 'main'
-};
+
+// The repository this admin page is allowed to write to. It is loaded from
+// site-config.json and frozen; nothing in the admin can change it at runtime.
+// content-manager.js builds its API paths from githubConfig.owner / .repo / .branch.
+let SITE = null;
+let githubConfig = Object.freeze({ owner: '', repo: '', branch: 'main' });
+
+const GITHUB_API_ROOT = 'https://api.github.com';
+const FINE_GRAINED_TOKEN_PREFIX = 'github_pat_';
 
 // Tab management variables
 let tabsConfig = null;
@@ -19,68 +23,130 @@ let homePhotos = [];
 let homePhotosToDelete = [];
 let newHomePhotos = [];
 
-// Initialization - Load saved GitHub credentials
-window.addEventListener('DOMContentLoaded', () => {
-    const saved = localStorage.getItem('github-token');
-    if (saved) {
-        githubToken = saved;
-        document.getElementById('github-token').value = saved;
-        showTokenStatus('Token loaded from browser storage', 'success');
+// Initialization - Load site config and any saved token
+window.addEventListener('DOMContentLoaded', async () => {
+    // Old framework versions stored the repo target in localStorage. It is
+    // no longer read, so remove any stale copies.
+    localStorage.removeItem('github-owner');
+    localStorage.removeItem('github-repo');
+
+    try {
+        await loadSiteConfig();
+        const repoEl = document.getElementById('pinned-repo');
+        if (repoEl) repoEl.textContent = `${githubConfig.owner}/${githubConfig.repo}`;
+    } catch (error) {
+        showTokenStatus(`Error: ${error.message}`, 'error');
+        return;
     }
 
-    githubConfig.owner = localStorage.getItem('github-owner') || '';
-    githubConfig.repo = localStorage.getItem('github-repo') || '';
+    const saved = localStorage.getItem('github-token');
+    if (saved) {
+        if (saved.startsWith(FINE_GRAINED_TOKEN_PREFIX)) {
+            githubToken = saved;
+            document.getElementById('github-token').value = saved;
+            showTokenStatus(`Token loaded from browser storage (writes go to ${githubConfig.owner}/${githubConfig.repo})`, 'success');
+        } else {
+            // A classic token from an older setup: drop it and ask for a fine-grained one.
+            localStorage.removeItem('github-token');
+            showTokenStatus('A classic token was removed from this browser. Please save a fine-grained token.', 'error');
+        }
+    }
 });
+
+// Load and freeze site-config.json
+async function loadSiteConfig() {
+    if (SITE) return SITE;
+
+    const response = await fetch('site-config.json', { cache: 'no-store' });
+    if (!response.ok) {
+        throw new Error('site-config.json could not be loaded');
+    }
+    const config = await response.json();
+    const gh = config.github || {};
+    if (!gh.owner || !gh.repo) {
+        throw new Error('site-config.json is missing github.owner / github.repo');
+    }
+
+    githubConfig = Object.freeze({
+        owner: String(gh.owner),
+        repo: String(gh.repo),
+        branch: String(gh.branch || 'main')
+    });
+    SITE = Object.freeze({ ...config, github: githubConfig });
+    return SITE;
+}
 
 // GitHub API Integration
 
-// Save GitHub token
+// Validate and save a GitHub token.
+// Only fine-grained tokens are accepted, and they must have write (push)
+// access to the pinned repository and to no other repository.
 async function saveToken() {
     const token = document.getElementById('github-token').value.trim();
+    const repoName = `${githubConfig.owner}/${githubConfig.repo}`;
 
     if (!token) {
         showTokenStatus('Please enter a token', 'error');
         return;
     }
 
-    try {
-        const response = await fetch('https://api.github.com/user/repos', {
-            headers: {
-                'Authorization': `token ${token}`,
-                'Accept': 'application/vnd.github.v3+json'
-            }
-        });
+    if (!token.startsWith(FINE_GRAINED_TOKEN_PREFIX)) {
+        showTokenStatus(`Only fine-grained tokens are accepted. Create one restricted to the ${repoName} repository with Contents: Read and write.`, 'error');
+        return;
+    }
 
-        if (!response.ok) {
-            throw new Error('Invalid token or insufficient permissions');
+    try {
+        loadGitHubConfig();
+
+        // 1. The token must be able to see the pinned repo and have push access.
+        const repoResponse = await fetch(`${GITHUB_API_ROOT}/repos/${repoName}`, {
+            headers: tokenHeaders(token)
+        });
+        if (repoResponse.status === 401) {
+            throw new Error('Invalid or expired token');
+        }
+        if (!repoResponse.ok) {
+            throw new Error(`Token cannot access ${repoName}`);
+        }
+        const repoInfo = await repoResponse.json();
+        if (!repoInfo.permissions || repoInfo.permissions.push !== true) {
+            throw new Error(`Token does not have write access to ${repoName}. Grant Contents: Read and write.`);
         }
 
-        const userResponse = await fetch('https://api.github.com/user', {
-            headers: {
-                'Authorization': `token ${token}`,
-                'Accept': 'application/vnd.github.v3+json'
-            }
+        // 2. The token must not be able to reach any other repository.
+        //    For a fine-grained token, /user/repos lists only the repositories
+        //    the token was granted.
+        const listResponse = await fetch(`${GITHUB_API_ROOT}/user/repos?per_page=100&affiliation=owner,collaborator,organization_member`, {
+            headers: tokenHeaders(token)
         });
-
-        const user = await userResponse.json();
+        if (listResponse.ok) {
+            const repos = await listResponse.json();
+            const others = repos
+                .map(r => r.full_name)
+                .filter(name => name.toLowerCase() !== repoName.toLowerCase());
+            if (others.length > 0) {
+                throw new Error(`Token must be restricted to ${repoName} only. It can also reach: ${others.slice(0, 3).join(', ')}${others.length > 3 ? ', …' : ''}`);
+            }
+        } else {
+            console.warn('Could not list token repositories; skipping the single-repo check', listResponse.status);
+        }
 
         githubToken = token;
         localStorage.setItem('github-token', token);
-
-        const repoName = prompt('Enter your repository name (e.g., "website"):', 'website');
-        if (repoName) {
-            githubConfig.owner = user.login;
-            githubConfig.repo = repoName;
-            localStorage.setItem('github-owner', user.login);
-            localStorage.setItem('github-repo', repoName);
-
-            showTokenStatus(`✓ Connected to ${user.login}/${repoName}`, 'success');
-        }
+        showTokenStatus(`✓ Connected to ${repoName} (fine-grained token)`, 'success');
 
     } catch (error) {
         showTokenStatus(`Error: ${error.message}`, 'error');
         console.error('Token validation error:', error);
     }
+}
+
+function tokenHeaders(token) {
+    return {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28'
+    };
 }
 
 function showTokenStatus(message, type) {
@@ -90,26 +156,35 @@ function showTokenStatus(message, type) {
 }
 
 function loadGitHubConfig() {
-    githubConfig.owner = localStorage.getItem('github-owner') || '';
-    githubConfig.repo = localStorage.getItem('github-repo') || '';
-
-    if (!githubConfig.owner || !githubConfig.repo) {
-        throw new Error('GitHub repository not configured. Please save your token first.');
+    if (!SITE || !githubConfig.owner || !githubConfig.repo) {
+        throw new Error('site-config.json has not been loaded. Reload the page.');
     }
 }
 
 // GitHub API Helper
 
+// Returns true when the URL targets the pinned repository (or the token
+// validation endpoint). Everything else is refused before any request is made.
+function isAllowedGitHubUrl(url) {
+    const repoBase = `${GITHUB_API_ROOT}/repos/${githubConfig.owner}/${githubConfig.repo}`;
+    if (url === repoBase || url.startsWith(`${repoBase}/`)) return true;
+    if (url === `${GITHUB_API_ROOT}/user/repos` || url.startsWith(`${GITHUB_API_ROOT}/user/repos?`)) return true;
+    return false;
+}
+
 async function githubAPI(endpoint, options = {}) {
     loadGitHubConfig();
 
-    const url = endpoint.startsWith('http') ? endpoint : `https://api.github.com${endpoint}`;
+    const url = endpoint.startsWith('http') ? endpoint : `${GITHUB_API_ROOT}${endpoint}`;
+
+    if (!isAllowedGitHubUrl(url)) {
+        throw new Error(`Blocked request outside the configured repository (${githubConfig.owner}/${githubConfig.repo})`);
+    }
 
     const response = await fetch(url, {
         ...options,
         headers: {
-            'Authorization': `token ${githubToken}`,
-            'Accept': 'application/vnd.github.v3+json',
+            ...tokenHeaders(githubToken),
             'Content-Type': 'application/json',
             ...options.headers
         }
@@ -117,10 +192,61 @@ async function githubAPI(endpoint, options = {}) {
 
     if (!response.ok) {
         const error = await response.json().catch(() => ({}));
-        throw new Error(error.message || `GitHub API error: ${response.status}`);
+        throw new Error(friendlyGitHubError(error.message, response.status));
     }
 
     return response.json();
+}
+
+// Translate the GitHub API's terser messages into something actionable
+function friendlyGitHubError(message, status) {
+    const text = String(message || '');
+    if (/not a fast forward/i.test(text)) {
+        return 'The repository changed while you were saving (another save or push landed first). Reload the page and try again.';
+    }
+    if (status === 401) {
+        return 'GitHub rejected the token (expired or revoked). Save a new fine-grained token.';
+    }
+    if (status === 403 && /rate limit/i.test(text)) {
+        return 'GitHub API rate limit reached. Wait a few minutes and try again.';
+    }
+    return text || `GitHub API error: ${status}`;
+}
+
+// Paths the admin page is never allowed to create, change or delete. This
+// keeps a leaked token from rewriting the admin code or the pinned repo
+// through the admin page itself.
+const PROTECTED_PATH_PATTERNS = [
+    /^site-config\.json$/i,
+    /^CNAME$/,
+    /^scripts\//,
+    /^\.github\//,
+    /^\.gitignore$/,
+    /\.(js|html|css|py|md)$/i
+];
+
+function assertWritablePaths(treeEntries) {
+    for (const entry of treeEntries) {
+        const path = String(entry.path || '');
+        if (!path || path.startsWith('/') || path.split('/').includes('..')) {
+            throw new Error(`Refusing to write invalid path "${path}"`);
+        }
+        if (PROTECTED_PATH_PATTERNS.some(re => re.test(path))) {
+            throw new Error(`Refusing to write protected path "${path}" from the admin page`);
+        }
+    }
+    return treeEntries;
+}
+
+// UTF-8 safe base64 helpers (btoa/atob alone break on characters above U+00FF)
+function encodeBase64Utf8(str) {
+    return btoa(unescape(encodeURIComponent(str)));
+}
+
+function decodeBase64Utf8(b64) {
+    const binary = atob(b64.replace(/\n/g, ''));
+    const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+    return new TextDecoder('utf-8').decode(bytes);
 }
 
 async function createBlob(content) {
@@ -132,6 +258,54 @@ async function createBlob(content) {
             encoding: 'base64'
         })
     });
+}
+
+// Read a JSON file from the repository. With a token it reads the current
+// commit through the API (fresh); without one it falls back to the deployed
+// copy, which can lag behind by the Pages build plus up to 10 minutes of cache.
+async function readRepoJson(path) {
+    if (githubToken) {
+        const file = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/contents/${path}?ref=${githubConfig.branch}`);
+        return JSON.parse(decodeBase64Utf8(file.content));
+    }
+    const response = await fetch(path, { cache: 'no-store' });
+    if (!response.ok) {
+        throw new Error(`Could not load ${path} (HTTP ${response.status})`);
+    }
+    return response.json();
+}
+
+// Commit a set of tree entries on top of the current branch head, in one
+// commit. Entries with sha: null delete that path. The final ref update is a
+// non-force PATCH, so it is rejected if the branch moved in the meantime.
+async function commitTree(treeItems, message, onProgress = () => {}) {
+    loadGitHubConfig();
+    assertWritablePaths(treeItems);
+
+    onProgress('Getting repository info...');
+    const refData = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/refs/heads/${githubConfig.branch}`);
+    const latestCommitSha = refData.object.sha;
+    const commitData = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/commits/${latestCommitSha}`);
+
+    onProgress('Creating file tree...');
+    const newTree = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/trees`, {
+        method: 'POST',
+        body: JSON.stringify({ base_tree: commitData.tree.sha, tree: treeItems })
+    });
+
+    onProgress('Creating commit...');
+    const newCommit = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/commits`, {
+        method: 'POST',
+        body: JSON.stringify({ message: message, tree: newTree.sha, parents: [latestCommitSha] })
+    });
+
+    onProgress('Pushing to GitHub...');
+    await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/refs/heads/${githubConfig.branch}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ sha: newCommit.sha })
+    });
+
+    return newCommit;
 }
 
 // File Helper Functions
@@ -146,6 +320,13 @@ function readFileAsBase64(file) {
         reader.onerror = reject;
         reader.readAsDataURL(file);
     });
+}
+
+// Safe file extension for a repo path ("jpg" when the name has none)
+function fileExtension(file, fallback = 'jpg') {
+    const name = String(file && file.name || '');
+    const ext = name.includes('.') ? name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+    return ext || fallback;
 }
 
 // Progress Overlay Functions
@@ -197,8 +378,7 @@ function switchAdminTab(tab) {
 // Load tabs configuration
 async function loadTabsConfig() {
     try {
-        const response = await fetch('tabs-config.json');
-        tabsConfig = await response.json();
+        tabsConfig = await readRepoJson('tabs-config.json');
         displayTabsList();
     } catch (error) {
         console.error('Error loading tabs config:', error);
@@ -358,23 +538,29 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            // Collect subtypes
+            // Collect subtypes. Any invalid row aborts the save (a `return`
+            // inside forEach would only skip that row and save the rest).
             const subtypes = [];
-            const subtypeFields = document.querySelectorAll('.subtype-field');
-            subtypeFields.forEach(field => {
+            for (const field of document.querySelectorAll('.subtype-field')) {
                 const icon = field.querySelector('[data-field="icon"]').value.trim();
                 const id = field.querySelector('[data-field="id"]').value.trim();
                 const label = field.querySelector('[data-field="label"]').value.trim();
 
-                if (id && label) {
-                    // Validate subtype ID
-                    if (!/^[a-z0-9-]+$/.test(id)) {
-                        alert(`Subtype ID "${id}" must contain only lowercase letters, numbers, and hyphens`);
-                        return;
-                    }
-                    subtypes.push({ id, label, icon });
+                if (!id && !label) continue; // empty row
+                if (!id || !label) {
+                    alert('Each subtype needs both an ID and a label');
+                    return;
                 }
-            });
+                if (!/^[a-z0-9-]+$/.test(id)) {
+                    alert(`Subtype ID "${id}" must contain only lowercase letters, numbers, and hyphens`);
+                    return;
+                }
+                if (subtypes.some(st => st.id === id)) {
+                    alert(`Subtype ID "${id}" is used twice`);
+                    return;
+                }
+                subtypes.push({ id, label, icon });
+            }
 
             const tab = {
                 id: tabId,
@@ -420,57 +606,14 @@ async function saveTabsConfig() {
     showProgress('Saving tabs configuration...', 0);
 
     try {
-        // Get current branch reference
-        showProgress('Getting repository info...', 20);
-        const refData = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/refs/heads/${githubConfig.branch}`);
-        const latestCommitSha = refData.object.sha;
+        showProgress('Uploading configuration...', 30);
+        const configBlob = await createBlob(encodeBase64Utf8(JSON.stringify(tabsConfig, null, 2)));
 
-        // Get the current commit
-        showProgress('Reading current commit...', 40);
-        const commitData = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/commits/${latestCommitSha}`);
-        const treeSha = commitData.tree.sha;
-
-        // Create blob for tabs-config.json
-        showProgress('Uploading configuration...', 60);
-        const configContent = JSON.stringify(tabsConfig, null, 2);
-        // Encode UTF-8 to base64 (supports emojis and special characters)
-        const configBase64 = btoa(unescape(encodeURIComponent(configContent)));
-        const configBlob = await createBlob(configBase64);
-
-        // Create new tree
-        showProgress('Creating file tree...', 70);
-        const newTree = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/trees`, {
-            method: 'POST',
-            body: JSON.stringify({
-                base_tree: treeSha,
-                tree: [{
-                    path: 'tabs-config.json',
-                    sha: configBlob.sha,
-                    mode: '100644',
-                    type: 'blob'
-                }]
-            })
-        });
-
-        // Create new commit
-        showProgress('Creating commit...', 85);
-        const newCommit = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/commits`, {
-            method: 'POST',
-            body: JSON.stringify({
-                message: 'Update tabs configuration',
-                tree: newTree.sha,
-                parents: [latestCommitSha]
-            })
-        });
-
-        // Update branch reference
-        showProgress('Pushing to GitHub...', 95);
-        await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/refs/heads/${githubConfig.branch}`, {
-            method: 'PATCH',
-            body: JSON.stringify({
-                sha: newCommit.sha
-            })
-        });
+        await commitTree(
+            [{ path: 'tabs-config.json', sha: configBlob.sha, mode: '100644', type: 'blob' }],
+            'Update tabs configuration',
+            message => showProgress(message, 70)
+        );
 
         showProgress('Complete!', 100);
         setTimeout(() => hideProgress(), 1000);
@@ -486,11 +629,7 @@ async function saveTabsConfig() {
 // Load home page configuration
 async function loadHomeConfig() {
     try {
-        const response = await fetch('home-config.json');
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        homeConfig = await response.json();
+        homeConfig = await readRepoJson('home-config.json');
         populateHomeForm();
     } catch (error) {
         console.error('Error loading home config:', error);
@@ -544,13 +683,9 @@ function displayHomePhotoGrid() {
     allPhotos.forEach((photo, index) => {
         const isExisting = index < homePhotos.length;
         const photoPath = isExisting ? photo : URL.createObjectURL(photo);
-        // For existing photos, use the actual path. For new photos, use the stored path from homePhotos
-        const actualPath = isExisting ? photo : photo.tempPath || `photos/profile-${Date.now()}-${index}.jpg`;
-
-        // Store temp path on new photo objects for consistency
-        if (!isExisting && !photo.tempPath) {
-            photo.tempPath = actualPath;
-        }
+        // Existing photos are repo paths; new photos carry the repo path they
+        // will be uploaded under (assigned once in addNewHomePhotos)
+        const actualPath = isExisting ? photo : photo.repoPath;
 
         const isSelected = selectedPhotos.includes(actualPath);
 
@@ -612,17 +747,12 @@ window.toggleHomePhotoSelection = function(index, isExisting) {
     const allPhotos = [...homePhotos, ...newHomePhotos];
     let selectedPhotos = [...(homeConfig?.selectedProfilePhotos || homeConfig?.profilePhotos || [])];
 
-    // Get the correct photo path - for new photos, use the tempPath stored on the object
+    // Existing photos are repo paths; new photos carry their future repo path
     let photoPath;
     if (isExisting) {
         photoPath = homePhotos[index];
     } else {
-        const newIndex = index - homePhotos.length;
-        const photo = newHomePhotos[newIndex];
-        photoPath = photo.tempPath || `photos/profile-${Date.now()}-${newIndex}.jpg`;
-        if (!photo.tempPath) {
-            photo.tempPath = photoPath;
-        }
+        photoPath = newHomePhotos[index - homePhotos.length].repoPath;
     }
 
     const isSelected = selectedPhotos.includes(photoPath);
@@ -683,14 +813,24 @@ window.deleteHomePhoto = function(index, isExisting) {
     displayHomePhotoGrid();
 }
 
+// Queue new home photos. Each File gets the repo path it will be saved
+// under right away, so selecting it before saving records the right path
+// (the old code generated a different timestamp at display and at upload).
+function addNewHomePhotos(files) {
+    const stamp = Date.now();
+    files.forEach((file, i) => {
+        file.repoPath = `photos/profile-${stamp}-${newHomePhotos.length + i}.${fileExtension(file)}`;
+    });
+    newHomePhotos.push(...files);
+    displayHomePhotoGrid();
+}
+
 // Handle photo file selection
 document.addEventListener('DOMContentLoaded', () => {
     const photoInput = document.getElementById('home-photo-files');
     if (photoInput) {
         photoInput.addEventListener('change', function() {
-            const files = Array.from(this.files);
-            newHomePhotos.push(...files);
-            displayHomePhotoGrid();
+            addNewHomePhotos(Array.from(this.files));
             this.value = ''; // Reset input
         });
     }
@@ -724,8 +864,7 @@ document.addEventListener('DOMContentLoaded', () => {
             );
 
             if (files.length > 0) {
-                newHomePhotos.push(...files);
-                displayHomePhotoGrid();
+                addNewHomePhotos(files);
             }
         });
 
@@ -813,110 +952,35 @@ async function saveHomeConfig(config, newPhotos = [], photosToDelete = []) {
     showProgress('Saving home page...', 0);
 
     try {
-        // Get current branch reference
-        showProgress('Getting repository info...', 10);
-        const refData = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/refs/heads/${githubConfig.branch}`);
-        const latestCommitSha = refData.object.sha;
-
-        // Get the current commit
-        showProgress('Reading current commit...', 20);
-        const commitData = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/commits/${latestCommitSha}`);
-        const treeSha = commitData.tree.sha;
-
         const treeItems = [];
 
-        // Upload new photos if provided
-        if (newPhotos.length > 0) {
-            showProgress('Uploading new photos...', 30);
+        // Upload new photos under the paths assigned when they were added
+        for (let i = 0; i < newPhotos.length; i++) {
+            const photo = newPhotos[i];
+            showProgress(`Uploading photo ${i + 1}/${newPhotos.length}...`, 10 + (i / newPhotos.length) * 40);
 
-            for (let i = 0; i < newPhotos.length; i++) {
-                const photo = newPhotos[i];
-                const timestamp = Date.now();
-                const photoPath = `photos/profile-${timestamp}-${i}.jpg`;
+            const photoPath = photo.repoPath || `photos/profile-${Date.now()}-${i}.${fileExtension(photo)}`;
+            const photoBlob = await createBlob(await readFileAsBase64(photo));
+            treeItems.push({ path: photoPath, sha: photoBlob.sha, mode: '100644', type: 'blob' });
 
-                // Read photo as base64
-                const photoBase64 = await new Promise((resolve) => {
-                    const reader = new FileReader();
-                    reader.onload = (e) => resolve(e.target.result.split(',')[1]);
-                    reader.readAsDataURL(photo);
-                });
-
-                // Create blob for photo
-                const photoBlob = await createBlob(photoBase64);
-
-                treeItems.push({
-                    path: photoPath,
-                    sha: photoBlob.sha,
-                    mode: '100644',
-                    type: 'blob'
-                });
-
-                // Add new photo path to config
+            if (!config.allProfilePhotos.includes(photoPath)) {
                 config.allProfilePhotos.push(photoPath);
             }
         }
 
-        // Handle deleted photos (mark them as deleted in tree)
-        if (photosToDelete.length > 0) {
-            showProgress('Removing deleted photos...', 50);
-            photosToDelete.forEach(photoPath => {
-                treeItems.push({
-                    path: photoPath,
-                    sha: null, // null sha means delete
-                    mode: '100644',
-                    type: 'blob'
-                });
-
-                // Remove from config
-                config.allProfilePhotos = config.allProfilePhotos.filter(p => p !== photoPath);
-                if (config.selectedProfilePhotos) {
-                    config.selectedProfilePhotos = config.selectedProfilePhotos.filter(p => p !== photoPath);
-                }
-            });
-        }
-
-        // Create blob for home-config.json
-        showProgress('Uploading configuration...', 60);
-        const configContent = JSON.stringify(config, null, 2);
-        const configBase64 = btoa(unescape(encodeURIComponent(configContent)));
-        const configBlob = await createBlob(configBase64);
-
-        treeItems.push({
-            path: 'home-config.json',
-            sha: configBlob.sha,
-            mode: '100644',
-            type: 'blob'
+        // Deleted photos: remove the file and every reference to it
+        photosToDelete.forEach(photoPath => {
+            treeItems.push({ path: photoPath, sha: null, mode: '100644', type: 'blob' });
+            config.allProfilePhotos = config.allProfilePhotos.filter(p => p !== photoPath);
+            config.selectedProfilePhotos = (config.selectedProfilePhotos || []).filter(p => p !== photoPath);
+            if (config.contactImage === photoPath) config.contactImage = '';
         });
 
-        // Create new tree
-        showProgress('Creating file tree...', 70);
-        const newTree = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/trees`, {
-            method: 'POST',
-            body: JSON.stringify({
-                base_tree: treeSha,
-                tree: treeItems
-            })
-        });
+        showProgress('Uploading configuration...', 55);
+        const configBlob = await createBlob(encodeBase64Utf8(JSON.stringify(config, null, 2)));
+        treeItems.push({ path: 'home-config.json', sha: configBlob.sha, mode: '100644', type: 'blob' });
 
-        // Create new commit
-        showProgress('Creating commit...', 85);
-        const newCommit = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/commits`, {
-            method: 'POST',
-            body: JSON.stringify({
-                message: 'Update home page configuration and photos',
-                tree: newTree.sha,
-                parents: [latestCommitSha]
-            })
-        });
-
-        // Update branch reference
-        showProgress('Pushing to GitHub...', 95);
-        await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/refs/heads/${githubConfig.branch}`, {
-            method: 'PATCH',
-            body: JSON.stringify({
-                sha: newCommit.sha
-            })
-        });
+        await commitTree(treeItems, 'Update home page configuration and photos', message => showProgress(message, 80));
 
         showProgress('Complete!', 100);
         homeConfig = config;

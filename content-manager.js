@@ -174,7 +174,7 @@ class TabContentManager {
             } else {
                 const fileIndex = index - this.existingPhotos.length;
                 const reader = new FileReader();
-                reader.onload = function(e) {
+                reader.onload = (e) => {
                     item.innerHTML = `
                         <img src="${e.target.result}" alt="Photo ${index + 1}">
                         <button type="button" class="remove-btn" onclick="tabManagers['${this.tabId}'].removePhoto(${index})">&times;</button>
@@ -288,8 +288,7 @@ class TabContentManager {
 
     async loadItemsList() {
         try {
-            const response = await fetch(this.tabConfig.dataFile);
-            const data = await response.json();
+            const data = await readRepoJson(this.tabConfig.dataFile).catch(() => ({}));
             this.allItems = data.adventures || data.entries || data[this.tabId] || [];
 
             const select = document.getElementById(`${this.tabId}-existing-items`);
@@ -470,196 +469,130 @@ class TabContentManager {
         }
     }
 
-    async uploadToGitHub(item, newGpxFilesList, newPhotos, existingPhotos, remainingGpxFiles) {
+    // Read the current item list from the repo through the API (fresh, not the cached deployed copy)
+    async readItemsFromRepo() {
         try {
-            loadGitHubConfig();
-            showProgress('Preparing upload...', 0);
-
-            // Get current branch reference
-            showProgress('Getting repository info...', 10);
-            const refData = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/refs/heads/${githubConfig.branch}`);
-            const latestCommitSha = refData.object.sha;
-
-            // Get the current commit
-            showProgress('Reading current commit...', 20);
-            const commitData = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/commits/${latestCommitSha}`);
-            const treeSha = commitData.tree.sha;
-
-            // Read current data file
-            showProgress('Reading data file...', 30);
-            let items = [];
-            try {
-                const dataFile = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/contents/${this.tabConfig.dataFile}`);
-                const content = atob(dataFile.content);
-                const data = JSON.parse(content);
-                items = data.adventures || data.entries || data[this.tabId] || [];
-            } catch (error) {
-                console.log('Data file not found, starting fresh');
-            }
-
-            // Create blobs for all files
-            const blobs = [];
-            const gpxFilesArray = [];
-
-            // Upload new GPX files
-            for (let i = 0; i < newGpxFilesList.length; i++) {
-                const gpxData = newGpxFilesList[i];
-                showProgress(`Uploading GPX file ${i + 1}/${newGpxFilesList.length}...`, 35 + (i / newGpxFilesList.length) * 10);
-
-                const fileName = `${gpxData.type}-${Date.now()}-${i}.gpx`;
-                const gpxPath = `${this.tabId}/${item.id}/${fileName}`;
-
-                const gpxContent = await readFileAsBase64(gpxData.file);
-                const gpxBlob = await createBlob(gpxContent);
-                blobs.push({
-                    path: gpxPath,
-                    sha: gpxBlob.sha,
-                    mode: '100644',
-                    type: 'blob'
-                });
-
-                gpxFilesArray.push({
-                    url: gpxPath,
-                    label: gpxData.label,
-                    type: gpxData.type
-                });
-            }
-
-            // Add remaining existing GPX files
-            remainingGpxFiles.forEach(gpx => {
-                gpxFilesArray.push({
-                    url: gpx.url,
-                    label: gpx.label,
-                    type: gpx.type
-                });
-            });
-
-            item.gpxFiles = gpxFilesArray;
-
-            let photoNumber = 1;
-
-            // Build photos array and determine cover photo
-            const finalPhotos = [];
-            let coverPhotoPath = '';
-
-            // Upload new photos
-            for (let i = 0; i < newPhotos.length; i++) {
-                const progress = 45 + (i / (newPhotos.length + existingPhotos.length)) * 35;
-                showProgress(`Uploading photo ${i + 1}/${newPhotos.length + existingPhotos.length}...`, progress);
-
-                const photo = newPhotos[i];
-                const extension = photo.name.split('.').pop().toLowerCase();
-                const globalIndex = existingPhotos.length + i;
-
-                let filename;
-                if (globalIndex === this.coverPhotoIndex) {
-                    filename = `cover.${extension}`;
-                } else {
-                    filename = `photo-${photoNumber}.${extension}`;
-                    photoNumber++;
-                }
-
-                const photoPath = `${this.tabId}/${item.id}/${filename}`;
-                const photoContent = await readFileAsBase64(photo);
-                const photoBlob = await createBlob(photoContent);
-                blobs.push({
-                    path: photoPath,
-                    sha: photoBlob.sha,
-                    mode: '100644',
-                    type: 'blob'
-                });
-
-                finalPhotos.push(photoPath);
-                if (globalIndex === this.coverPhotoIndex) {
-                    coverPhotoPath = photoPath;
-                }
-            }
-
-            // Add existing photos to final list
-            existingPhotos.forEach((photoPath, i) => {
-                if (i === this.coverPhotoIndex && !coverPhotoPath) {
-                    coverPhotoPath = photoPath;
-                }
-                if (!finalPhotos.includes(photoPath)) {
-                    finalPhotos.push(photoPath);
-                }
-            });
-
-            // Reorder to put cover photo first
-            if (coverPhotoPath) {
-                const filtered = finalPhotos.filter(p => p !== coverPhotoPath);
-                finalPhotos.splice(0, finalPhotos.length, coverPhotoPath, ...filtered);
-            }
-
-            item.coverPhoto = coverPhotoPath || finalPhotos[0];
-            item.photos = finalPhotos;
-
-            // Update or add item to list
-            showProgress('Updating item list...', 82);
-            const existingIndex = items.findIndex(a => a.id === item.id);
-            if (existingIndex >= 0) {
-                items[existingIndex] = item;
-            } else {
-                items.push(item);
-            }
-
-            // Determine data key
-            const dataKey = this.getDataKey();
-            const updatedData = {};
-            updatedData[dataKey] = items;
-            const updatedJson = JSON.stringify(updatedData, null, 2);
-
-            // Upload updated data file
-            const jsonBlob = await createBlob(btoa(updatedJson));
-            blobs.push({
-                path: this.tabConfig.dataFile,
-                sha: jsonBlob.sha,
-                mode: '100644',
-                type: 'blob'
-            });
-
-            // Create new tree
-            showProgress('Creating file tree...', 85);
-            const newTree = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/trees`, {
-                method: 'POST',
-                body: JSON.stringify({
-                    base_tree: treeSha,
-                    tree: blobs
-                })
-            });
-
-            // Create new commit
-            showProgress('Creating commit...', 90);
-            const commitMessage = this.editMode ? `Update ${this.tabConfig.label.toLowerCase()}: ${item.title}` : `Add ${this.tabConfig.label.toLowerCase()}: ${item.title}`;
-            const newCommit = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/commits`, {
-                method: 'POST',
-                body: JSON.stringify({
-                    message: commitMessage,
-                    tree: newTree.sha,
-                    parents: [latestCommitSha]
-                })
-            });
-
-            // Update branch reference
-            showProgress('Pushing to GitHub...', 95);
-            await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/refs/heads/${githubConfig.branch}`, {
-                method: 'PATCH',
-                body: JSON.stringify({
-                    sha: newCommit.sha
-                })
-            });
-
-            // Success!
-            showProgress('Upload complete!', 100);
-            setTimeout(() => {
-                hideProgress();
-                this.showSuccess(item, newCommit.sha);
-            }, 1000);
-
+            const data = await readRepoJson(this.tabConfig.dataFile);
+            return data.adventures || data.entries || data[this.tabId] || [];
         } catch (error) {
-            console.error('GitHub upload error:', error);
-            throw error;
+            console.log('Data file not found, starting fresh');
+            return [];
         }
+    }
+
+    // Only files inside the item's own folder may be deleted along with it
+    ownsFile(itemId, path) {
+        return typeof path === 'string' && path.startsWith(`${this.tabId}/${itemId}/`);
+    }
+
+    async uploadToGitHub(item, newGpxFilesList, newPhotos, existingPhotos, remainingGpxFiles) {
+        loadGitHubConfig();
+        showProgress('Preparing upload...', 0);
+
+        showProgress('Reading data file...', 10);
+        const items = await this.readItemsFromRepo();
+        const previous = items.find(a => a.id === item.id) || null;
+
+        const treeItems = [];
+        const stamp = Date.now();
+
+        // Upload new GPX files
+        const gpxFilesArray = [];
+        for (let i = 0; i < newGpxFilesList.length; i++) {
+            const gpxData = newGpxFilesList[i];
+            showProgress(`Uploading GPX file ${i + 1}/${newGpxFilesList.length}...`, 15 + (i / newGpxFilesList.length) * 15);
+
+            const gpxPath = `${this.tabId}/${item.id}/${gpxData.type}-${stamp}-${i}.gpx`;
+            const gpxBlob = await createBlob(await readFileAsBase64(gpxData.file));
+            treeItems.push({ path: gpxPath, sha: gpxBlob.sha, mode: '100644', type: 'blob' });
+            gpxFilesArray.push({ url: gpxPath, label: gpxData.label, type: gpxData.type });
+        }
+        remainingGpxFiles.forEach(gpx => gpxFilesArray.push({ url: gpx.url, label: gpx.label, type: gpx.type }));
+        item.gpxFiles = gpxFilesArray;
+
+        // Upload new photos. Names carry a timestamp so re-editing an item can
+        // never overwrite an existing photo-N / cover file.
+        const finalPhotos = [];
+        let coverPhotoPath = '';
+        const total = newPhotos.length + existingPhotos.length;
+
+        for (let i = 0; i < newPhotos.length; i++) {
+            showProgress(`Uploading photo ${i + 1}/${newPhotos.length}...`, 30 + (i / Math.max(total, 1)) * 40);
+
+            const photo = newPhotos[i];
+            const globalIndex = existingPhotos.length + i;
+            const isCover = globalIndex === this.coverPhotoIndex;
+            const filename = isCover ? `cover-${stamp}.${fileExtension(photo)}` : `photo-${stamp}-${i + 1}.${fileExtension(photo)}`;
+            const photoPath = `${this.tabId}/${item.id}/${filename}`;
+
+            const photoBlob = await createBlob(await readFileAsBase64(photo));
+            treeItems.push({ path: photoPath, sha: photoBlob.sha, mode: '100644', type: 'blob' });
+
+            finalPhotos.push(photoPath);
+            if (isCover) coverPhotoPath = photoPath;
+        }
+
+        // Keep the existing photos that were not removed
+        existingPhotos.forEach((photoPath, i) => {
+            if (i === this.coverPhotoIndex && !coverPhotoPath) {
+                coverPhotoPath = photoPath;
+            }
+            if (!finalPhotos.includes(photoPath)) {
+                finalPhotos.push(photoPath);
+            }
+        });
+
+        // Cover photo first
+        if (coverPhotoPath) {
+            const filtered = finalPhotos.filter(p => p !== coverPhotoPath);
+            finalPhotos.splice(0, finalPhotos.length, coverPhotoPath, ...filtered);
+        }
+
+        item.coverPhoto = coverPhotoPath || finalPhotos[0] || null;
+        item.photos = finalPhotos;
+
+        // Delete the files this edit dropped (photos removed in the grid, GPX
+        // files removed from the list), but only inside the item's folder.
+        if (previous) {
+            const keptGpx = new Set(gpxFilesArray.map(g => g.url));
+            const previousGpx = [
+                ...(previous.gpxFiles || []).map(g => g.url || g.file),
+                previous.gpxFile,
+                previous.waypointsFile
+            ].filter(Boolean);
+            const removed = [
+                ...(previous.photos || []).filter(p => !finalPhotos.includes(p)),
+                ...previousGpx.filter(u => !keptGpx.has(u))
+            ].filter(path => this.ownsFile(item.id, path));
+
+            new Set(removed).forEach(path => {
+                treeItems.push({ path: path, sha: null, mode: '100644', type: 'blob' });
+            });
+        }
+
+        // Update or add the item
+        showProgress('Updating item list...', 75);
+        const existingIndex = items.findIndex(a => a.id === item.id);
+        if (existingIndex >= 0) {
+            items[existingIndex] = item;
+        } else {
+            items.push(item);
+        }
+
+        const updatedData = {};
+        updatedData[this.getDataKey()] = items;
+        const jsonBlob = await createBlob(encodeBase64Utf8(JSON.stringify(updatedData, null, 2)));
+        treeItems.push({ path: this.tabConfig.dataFile, sha: jsonBlob.sha, mode: '100644', type: 'blob' });
+
+        const label = this.tabConfig.label.toLowerCase();
+        const commitMessage = this.editMode ? `Update ${label}: ${item.title}` : `Add ${label}: ${item.title}`;
+        const newCommit = await commitTree(treeItems, commitMessage, message => showProgress(message, 90));
+
+        showProgress('Upload complete!', 100);
+        setTimeout(() => {
+            hideProgress();
+            this.showSuccess(item, newCommit.sha);
+        }, 1000);
     }
 
     getDataKey() {
@@ -702,7 +635,7 @@ class TabContentManager {
             return;
         }
 
-        const confirmed = confirm(`Are you sure you want to delete "${this.currentItem.title}"? This action cannot be undone.`);
+        const confirmed = confirm(`Are you sure you want to delete "${this.currentItem.title}" and its photos and GPX files? This action cannot be undone.`);
         if (!confirmed) return;
 
         if (!githubToken) {
@@ -714,70 +647,32 @@ class TabContentManager {
             loadGitHubConfig();
             showProgress('Deleting item...', 0);
 
-            // Get current branch reference
-            showProgress('Getting repository info...', 20);
-            const refData = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/refs/heads/${githubConfig.branch}`);
-            const latestCommitSha = refData.object.sha;
+            showProgress('Reading item list...', 20);
+            const existing = await this.readItemsFromRepo();
+            const removed = existing.find(itm => itm.id === this.currentItem.id);
+            const items = existing.filter(itm => itm.id !== this.currentItem.id);
 
-            // Get the current commit
-            showProgress('Reading current commit...', 40);
-            const commitData = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/commits/${latestCommitSha}`);
-            const treeSha = commitData.tree.sha;
-
-            // Read current data file
-            showProgress('Reading item list...', 50);
-            const dataFile = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/contents/${this.tabConfig.dataFile}`);
-            const content = atob(dataFile.content);
-            const data = JSON.parse(content);
-            let items = data.adventures || data.entries || data[this.tabId] || [];
-
-            // Remove the item
-            items = items.filter(itm => itm.id !== this.currentItem.id);
-
-            // Determine data key
-            const dataKey = this.getDataKey();
+            showProgress('Updating item list...', 50);
             const updatedData = {};
-            updatedData[dataKey] = items;
-            const updatedJson = JSON.stringify(updatedData, null, 2);
+            updatedData[this.getDataKey()] = items;
+            const jsonBlob = await createBlob(encodeBase64Utf8(JSON.stringify(updatedData, null, 2)));
+            const treeItems = [{ path: this.tabConfig.dataFile, sha: jsonBlob.sha, mode: '100644', type: 'blob' }];
 
-            // Update data file
-            showProgress('Updating item list...', 70);
-            const jsonBlob = await createBlob(btoa(updatedJson));
+            // Remove the item's own files (photos and GPX) along with the entry
+            if (removed) {
+                const files = [
+                    ...(removed.photos || []),
+                    removed.coverPhoto,
+                    ...(removed.gpxFiles || []).map(g => g.url || g.file),
+                    removed.gpxFile,
+                    removed.waypointsFile
+                ].filter(path => this.ownsFile(removed.id, path));
+                new Set(files).forEach(path => {
+                    treeItems.push({ path: path, sha: null, mode: '100644', type: 'blob' });
+                });
+            }
 
-            // Create new tree
-            showProgress('Creating file tree...', 80);
-            const newTree = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/trees`, {
-                method: 'POST',
-                body: JSON.stringify({
-                    base_tree: treeSha,
-                    tree: [{
-                        path: this.tabConfig.dataFile,
-                        sha: jsonBlob.sha,
-                        mode: '100644',
-                        type: 'blob'
-                    }]
-                })
-            });
-
-            // Create new commit
-            showProgress('Creating commit...', 90);
-            const newCommit = await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/commits`, {
-                method: 'POST',
-                body: JSON.stringify({
-                    message: `Delete ${this.tabConfig.label.toLowerCase()}: ${this.currentItem.title}`,
-                    tree: newTree.sha,
-                    parents: [latestCommitSha]
-                })
-            });
-
-            // Update branch reference
-            showProgress('Pushing to GitHub...', 95);
-            await githubAPI(`/repos/${githubConfig.owner}/${githubConfig.repo}/git/refs/heads/${githubConfig.branch}`, {
-                method: 'PATCH',
-                body: JSON.stringify({
-                    sha: newCommit.sha
-                })
-            });
+            await commitTree(treeItems, `Delete ${this.tabConfig.label.toLowerCase()}: ${this.currentItem.title}`, message => showProgress(message, 80));
 
             showProgress('Complete!', 100);
             setTimeout(() => {

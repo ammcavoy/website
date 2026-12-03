@@ -1,4 +1,11 @@
 {
+  "siteName": "Adam McAvoy",
+  "titleSuffix": "Adam McAvoy",
+  "github": {
+    "owner": "ammcavoy",
+    "repo": "website",
+    "branch": "main"
+  },
   "contact": {
     "endpoint": "https://formspree.io/f/moewaadn",
     "email": "Adam@mcavoys.org"

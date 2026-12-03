@@ -2,33 +2,23 @@
 
 This guide explains how to use the admin interface to add new adventures to your website.
 
-## One-Time Setup: GitHub Personal Access Token
+## One-Time Setup: a fine-grained GitHub token
 
-To upload adventures directly to GitHub, you need to create a Personal Access Token.
+The admin page commits straight to the `ammcavoy/website` repository, which is fixed in `site-config.json`. It only accepts **fine-grained** personal access tokens restricted to that single repository. Classic tokens (`ghp_…`) are rejected because they grant access to every repository on the account.
 
-### Step 1: Create a GitHub Token
+1. Open https://github.com/settings/personal-access-tokens/new
+2. **Token name**: "website admin" (anything you like)
+3. **Expiration**: pick a date (90 days or 1 year). You will paste a new token when it expires.
+4. **Resource owner**: `ammcavoy`
+5. **Repository access**: **Only select repositories** → choose `website`
+6. **Permissions → Repository permissions → Contents: Read and write**. Leave everything else at "No access". (GitHub adds Metadata: read automatically.)
+7. Generate the token and copy it. It starts with `github_pat_`.
+8. Open `admin.html`, paste the token, click **Save Token**. The page checks that the token has write access to `ammcavoy/website` and to nothing else, then shows "✓ Connected".
 
-1. Go to [GitHub Token Settings](https://github.com/settings/tokens/new?scopes=repo&description=Website%20Admin)
-2. You should see a form to create a new token
-3. **Description**: "Website Admin" (or any name you prefer)
-4. **Expiration**: Choose an expiration date (recommend 90 days or 1 year)
-5. **Scopes**: Make sure **`repo`** (Full control of private repositories) is checked
-6. Click **"Generate token"** at the bottom
-7. **IMPORTANT**: Copy the token immediately - you won't be able to see it again!
-
-### Step 2: Save Your Token
-
-1. Open `admin.html` in your browser (from GitHub Pages or locally)
-2. Paste your token into the "GitHub Personal Access Token" field
-3. Click **"Save Token"**
-4. When prompted, enter your repository name (e.g., "website")
-5. You should see a success message: "✓ Connected to [your-username]/[repo-name]"
-
-**Security Notes:**
-- Your token is stored in your browser's localStorage (stays on your device)
-- Never share your token with anyone
-- If you lose it, create a new one and delete the old one
-- You can revoke tokens anytime at https://github.com/settings/tokens
+**Security notes**
+- The token is stored in your browser's localStorage only. Revoke it at any time at https://github.com/settings/personal-access-tokens.
+- The admin refuses to write code files (`.js`, `.html`, `.css`, `.md`), `site-config.json`, `CNAME` and `.github/`, so even a leaked token can't change the admin through the admin.
+- The admin page itself is public; the token is the only protection.
 
 ## Adding a New Adventure
 
@@ -88,21 +78,25 @@ https://[your-username].github.io/[repo-name]/admin.html
 ```
 
 ### Option 2: Local Access
-Open the file directly in your browser:
+Serve the folder (opening the file directly does not work because the page fetches JSON):
 ```
-file:///path/to/your/website/admin.html
+cd website && python3 -m http.server 8000   # then open http://localhost:8000/admin.html
 ```
+The local admin page still commits to the real repository on GitHub.
 
 ## Troubleshooting
 
-### "Invalid token or insufficient permissions"
-- Your token may have expired or been revoked
-- Create a new token and save it again
-- Make sure the token has `repo` scope
+### "Only fine-grained tokens are accepted"
+- You pasted a classic token. Create a fine-grained one as described above.
 
-### "GitHub repository not configured"
-- Click "Save Token" again and enter your repository name when prompted
-- Make sure you enter the correct repository name (not the full URL)
+### "Token does not have write access" / "Token must be restricted to … only"
+- The token's Contents permission is read-only, or it was granted to more than one repository. Create a new one with only `website` selected and Contents: Read and write.
+
+### "The repository changed while you were saving"
+- Someone (or another admin tab) pushed between your page load and your save. Reload the page and save again; nothing was written.
+
+### "Blocked request outside the configured repository" / "Refusing to write protected path"
+- The admin only writes content files inside `ammcavoy/website`. This is by design.
 
 ### Upload fails partway through
 - Check your internet connection
@@ -132,16 +126,17 @@ file:///path/to/your/website/admin.html
 After uploading, your adventure files will be organized like this:
 ```
 adventures/
-├── adventures.json                    # Metadata for all adventures
+├── adventures.json                        # Metadata for all adventures
 ├── grays-peak-2024/
-│   ├── route.gpx                     # Your GPS track
-│   ├── cover.jpg                     # Cover photo
-│   ├── photo-1.jpg                   # Additional photos
-│   ├── photo-2.jpg
-│   └── photo-3.jpg
+│   ├── route-1764700000000-0.gpx         # GPX files: <type>-<timestamp>-<n>.gpx
+│   ├── waypoints-1764700000000-1.gpx
+│   ├── cover-1764700000000.jpg           # Cover photo
+│   ├── photo-1764700000000-1.jpg         # Additional photos
+│   └── photo-1764700000000-2.jpg
 └── your-next-adventure/
     └── ...
 ```
+File names carry the upload timestamp so editing an adventure later never overwrites an earlier photo. Removing a photo or GPX file in the editor, or deleting the adventure, also deletes the file from the repository.
 
 ## Questions or Issues?
 

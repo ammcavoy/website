@@ -7,7 +7,7 @@ const tabManagers = {};
 // Initialize dynamic admin sections
 async function initializeDynamicAdmins() {
     try {
-        const response = await fetch('tabs-config.json');
+        const response = await fetch('tabs-config.json', { cache: 'no-store' });
         const config = await response.json();
 
         const adminContainer = document.getElementById('admin-sections-container');
@@ -19,13 +19,11 @@ async function initializeDynamicAdmins() {
         }
 
         config.tabs.forEach((tab, index) => {
-            if (!tab.enabled) return;
-
-            // Create admin tab button
+            // Disabled tabs are hidden from the public nav but can still be managed
             const tabBtn = document.createElement('button');
             tabBtn.className = 'admin-tab-btn';
             tabBtn.id = `admin-tab-btn-${tab.id}`;
-            tabBtn.textContent = `Manage ${tab.label}`;
+            tabBtn.textContent = tab.enabled ? `Manage ${tab.label}` : `Manage ${tab.label} (disabled)`;
             tabBtn.onclick = () => switchAdminTab(tab.id);
             tabButtonsContainer.appendChild(tabBtn);
 
@@ -54,8 +52,8 @@ function generateAdminSection(tab) {
         <p>Create, edit, and manage ${tab.label.toLowerCase()} entries.</p>
 
         <div class="edit-mode-selector">
-            <button type="button" class="mode-btn active" onclick="switchContentMode('${tab.id}', 'create')">Create New</button>
-            <button type="button" class="mode-btn" onclick="switchContentMode('${tab.id}', 'edit')">Edit Existing</button>
+            <button type="button" class="mode-btn active" onclick="switchContentMode('${tab.id}', 'create', this)">Create New</button>
+            <button type="button" class="mode-btn" onclick="switchContentMode('${tab.id}', 'edit', this)">Edit Existing</button>
         </div>
 
         <div id="${tab.id}-edit-selector" style="display: none;">
@@ -177,7 +175,7 @@ function generateFormFields(tab) {
 }
 
 // Switch between create and edit mode for a tab
-function switchContentMode(tabId, mode) {
+function switchContentMode(tabId, mode, clickedButton) {
     const manager = tabManagers[tabId];
     if (!manager) return;
 
@@ -187,7 +185,7 @@ function switchContentMode(tabId, mode) {
     const section = document.getElementById(`admin-${tabId}-section`);
     const buttons = section.querySelectorAll('.mode-btn');
     buttons.forEach(btn => btn.classList.remove('active'));
-    event.target.classList.add('active');
+    if (clickedButton) clickedButton.classList.add('active');
 
     // Show/hide edit selector
     document.getElementById(`${tabId}-edit-selector`).style.display = manager.editMode ? 'block' : 'none';

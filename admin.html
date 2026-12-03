@@ -634,10 +634,17 @@
 
         <div class="github-setup">
             <h3>GitHub Setup</h3>
-            <p>To upload adventures, you need a GitHub Personal Access Token with 'repo' permissions.</p>
-            <p><a href="https://github.com/settings/tokens/new?scopes=repo&description=Website%20Admin" target="_blank">Click here to create a token</a> (select 'repo' scope)</p>
+            <p>This admin page writes only to <strong id="pinned-repo">…</strong>. The repository is fixed in <code>site-config.json</code> and cannot be changed here.</p>
+            <p>It needs a <strong>fine-grained</strong> GitHub personal access token restricted to that one repository:</p>
+            <ol style="margin: 0 0 1rem 1.5rem; line-height: 1.7;">
+                <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Create a fine-grained token</a></li>
+                <li>Resource owner: <strong>ammcavoy</strong></li>
+                <li>Repository access: <strong>Only select repositories</strong> → <strong>website</strong></li>
+                <li>Repository permissions → <strong>Contents: Read and write</strong> (nothing else)</li>
+            </ol>
+            <p>Classic tokens (starting with <code>ghp_</code>) are rejected because they grant access to every repository on the account.</p>
             <div class="token-input-group">
-                <input type="password" id="github-token" placeholder="Paste your GitHub token here">
+                <input type="password" id="github-token" placeholder="Paste your github_pat_… token here" autocomplete="off">
                 <button type="button" onclick="saveToken()">Save Token</button>
             </div>
             <div id="token-status" class="token-status"></div>
@@ -806,7 +813,7 @@
 
     <div id="progress-overlay" class="progress-overlay">
         <div class="progress-content">
-            <h3>Uploading Adventure...</h3>
+            <h3>Saving to GitHub...</h3>
             <div class="progress-bar">
                 <div id="progress-bar-fill" class="progress-bar-fill"></div>
             </div>

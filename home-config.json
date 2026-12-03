@@ -19,5 +19,7 @@
     "email": "Adam@mcavoys.org",
     "phone": "xxxxxxxxxxx",
     "location": "Denver, Colorado"
-  }
+  },
+  "contactIntro": "",
+  "contactImage": "photos/profile-2.jpg"
 }

@@ -515,6 +515,7 @@ function populateHomeForm() {
     document.getElementById('home-email').value = homeConfig.contact?.email || '';
     document.getElementById('home-phone').value = homeConfig.contact?.phone || '';
     document.getElementById('home-location').value = homeConfig.contact?.location || '';
+    document.getElementById('home-contact-intro').value = homeConfig.contactIntro || '';
 
     // Initialize photo collection
     homePhotos = [...(homeConfig.allProfilePhotos || homeConfig.profilePhotos || [])];
@@ -766,7 +767,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     email: document.getElementById('home-email').value.trim(),
                     phone: document.getElementById('home-phone').value.trim(),
                     location: document.getElementById('home-location').value.trim()
-                }
+                },
+                // Contact page (contact.html). The image has no admin control yet,
+                // so carry the existing value through unchanged.
+                contactIntro: document.getElementById('home-contact-intro').value.trim(),
+                contactImage: homeConfig?.contactImage || ''
             };
 
             try {

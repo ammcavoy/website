@@ -501,20 +501,31 @@ function openLightbox(photos, startIndex = 0) {
         const counter = lightbox.querySelector('.lightbox-counter');
         counter.textContent = `${index + 1} / ${photos.length}`;
 
+        // The arrows keep their place; at either end they are just dimmed
         const prevBtn = lightbox.querySelector('.lightbox-prev');
         const nextBtn = lightbox.querySelector('.lightbox-next');
-
-        prevBtn.style.display = index > 0 ? 'block' : 'none';
-        nextBtn.style.display = index < photos.length - 1 ? 'block' : 'none';
+        prevBtn.disabled = index === 0;
+        nextBtn.disabled = index === photos.length - 1;
+        const single = photos.length < 2;
+        prevBtn.style.display = single ? 'none' : '';
+        nextBtn.style.display = single ? 'none' : '';
     }
 
-    lightbox.querySelector('.lightbox-prev').onclick = () => {
-        if (currentIndex > 0) showPhoto(currentIndex - 1);
-    };
+    const prev = () => { if (currentIndex > 0) showPhoto(currentIndex - 1); };
+    const next = () => { if (currentIndex < photos.length - 1) showPhoto(currentIndex + 1); };
 
-    lightbox.querySelector('.lightbox-next').onclick = () => {
-        if (currentIndex < photos.length - 1) showPhoto(currentIndex + 1);
+    lightbox.querySelector('.lightbox-prev').onclick = prev;
+    lightbox.querySelector('.lightbox-next').onclick = next;
+
+    // Keyboard: arrows to move, Escape to close (one handler per open lightbox)
+    if (lightbox._keyHandler) document.removeEventListener('keydown', lightbox._keyHandler);
+    lightbox._keyHandler = (e) => {
+        if (!lightbox.classList.contains('active')) return;
+        if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
+        else if (e.key === 'Escape') closeLightbox();
     };
+    document.addEventListener('keydown', lightbox._keyHandler);
 
     lightbox.classList.add('active');
     showPhoto(startIndex);
@@ -535,13 +546,13 @@ function createLightbox() {
     lightbox.className = 'lightbox';
     lightbox.innerHTML = `
         <div class="lightbox-overlay" onclick="closeLightbox()"></div>
+        <button class="lightbox-close" onclick="closeLightbox()" aria-label="Close">&times;</button>
+        <button class="lightbox-nav lightbox-prev" aria-label="Previous photo">&#10094;</button>
         <div class="lightbox-content">
-            <button class="lightbox-close" onclick="closeLightbox()">&times;</button>
             <img src="" alt="Photo" class="lightbox-image">
-            <div class="lightbox-counter"></div>
-            <button class="lightbox-prev">&#10094;</button>
-            <button class="lightbox-next">&#10095;</button>
         </div>
+        <button class="lightbox-nav lightbox-next" aria-label="Next photo">&#10095;</button>
+        <div class="lightbox-counter"></div>
     `;
     return lightbox;
 }

@@ -177,14 +177,16 @@ function createContentCard(item, index) {
 // Format date or date range
 function formatDate(item) {
     if (item.startDate && item.endDate) {
+        // Dates are stored as YYYY-MM-DD, which new Date() parses as UTC midnight.
+        // Format in UTC too, or US time zones show the previous day.
         const start = new Date(item.startDate);
         const end = new Date(item.endDate);
-        const startMonth = start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        const endFull = end.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        const startMonth = start.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+        const endFull = end.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
         return `${startMonth} - ${endFull}`;
     } else if (item.date) {
         const date = new Date(item.date);
-        return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+        return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
     }
     return 'Date TBD';
 }

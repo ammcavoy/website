@@ -113,19 +113,21 @@ async function saveToken() {
             throw new Error(`Token does not have write access to ${repoName}. Grant Contents: Read and write.`);
         }
 
-        // 2. The token must not be able to reach any other repository.
-        //    For a fine-grained token, /user/repos lists only the repositories
-        //    the token was granted.
+        // 2. The token must not be able to WRITE to any other repository.
+        //    /user/repos lists every repo the account owns (public ones are
+        //    visible to any token), so being listed proves nothing; the
+        //    per-repo `permissions` object reflects what this token can do.
         const listResponse = await fetch(`${GITHUB_API_ROOT}/user/repos?per_page=100&affiliation=owner,collaborator,organization_member`, {
             headers: tokenHeaders(token)
         });
         if (listResponse.ok) {
             const repos = await listResponse.json();
-            const others = repos
-                .map(r => r.full_name)
-                .filter(name => name.toLowerCase() !== repoName.toLowerCase());
-            if (others.length > 0) {
-                throw new Error(`Token must be restricted to ${repoName} only. It can also reach: ${others.slice(0, 3).join(', ')}${others.length > 3 ? ', …' : ''}`);
+            const writable = repos
+                .filter(r => r.full_name.toLowerCase() !== repoName.toLowerCase())
+                .filter(r => r.permissions && (r.permissions.push || r.permissions.maintain || r.permissions.admin))
+                .map(r => r.full_name);
+            if (writable.length > 0) {
+                throw new Error(`Token must be restricted to ${repoName} only. It can also write to: ${writable.slice(0, 3).join(', ')}${writable.length > 3 ? ', …' : ''}`);
             }
         } else {
             console.warn('Could not list token repositories; skipping the single-repo check', listResponse.status);

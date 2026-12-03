@@ -287,13 +287,20 @@ body {
 
 .tab-hero-photo {
     margin: 0;
+    display: flex;
+    justify-content: center;
 }
 
+/* Show the whole photo at its own aspect ratio: as wide as the column
+   allows, but never taller than most of the viewport (portraits shrink
+   in width instead of being cropped). */
 .tab-hero-photo img {
     display: block;
-    width: 100%;
-    height: 460px;
-    object-fit: cover;
+    max-width: 100%;
+    max-height: 75vh;
+    width: auto;
+    height: auto;
+    object-fit: contain;
     border-radius: 8px;
     box-shadow: 0 4px 12px rgba(0,0,0,0.15);
 }
@@ -811,14 +818,15 @@ body {
     justify-content: center;
 }
 
+/* Whole photo at its own aspect ratio, no crop */
 .contact-photo img {
     display: block;
-    width: 100%;
-    max-width: 320px;
-    aspect-ratio: 1 / 1;
-    object-fit: cover;
-    border-radius: 50%;
-    border: 4px solid var(--primary-color);
+    max-width: 100%;
+    max-height: 70vh;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border-radius: 8px;
     box-shadow: 0 4px 12px rgba(0,0,0,0.15);
 }
 
@@ -998,7 +1006,7 @@ footer {
     }
 
     .tab-hero-photo img {
-        height: 260px;
+        max-height: 60vh;
     }
 
     .contact-layout {
@@ -1007,7 +1015,7 @@ footer {
     }
 
     .contact-photo img {
-        max-width: 220px;
+        max-height: 50vh;
     }
 
     .contact-form .form-row-split {

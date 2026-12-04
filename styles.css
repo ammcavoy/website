@@ -175,9 +175,9 @@ body {
     height: 100%;
     object-fit: cover;
     object-position: center;
-    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 45%), linear-gradient(to bottom, #000 78%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,0.55) 18%, #000 36%), linear-gradient(to bottom, #000 86%, transparent 100%);
     -webkit-mask-composite: source-in;
-    mask-image: linear-gradient(to right, transparent 0%, #000 45%), linear-gradient(to bottom, #000 78%, transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,0.55) 18%, #000 36%), linear-gradient(to bottom, #000 86%, transparent 100%);
     mask-composite: intersect;
 }
 

@@ -743,6 +743,33 @@
         "adventures/2026-huron-peak-14ers/photo-4.jpeg",
         "adventures/2026-huron-peak-14ers/photo-5.jpeg"
       ]
+    },
+    {
+      "id": "2026-09-everest-elevation-race",
+      "title": "Everest Elevation",
+      "categories": [
+        "day-hikes"
+      ],
+      "date": "2026-09-26",
+      "description": "Ran up the same mountain 5 times in a single day just for the hell of it. Zach and I surprised ourselves by doing a lot better than we should have and got second. I don't know if I want to run up the same mountain over and over again, but it was a really fun experience.",
+      "coverPhoto": "adventures/2026-09-everest-elevation-race/cover-1796370130260.jpg",
+      "gpxFiles": [],
+      "photos": [
+        "adventures/2026-09-everest-elevation-race/cover-1796370130260.jpg",
+        "adventures/2026-09-everest-elevation-race/photo-1796370130260-1.jpg",
+        "adventures/2026-09-everest-elevation-race/photo-1796370130260-2.jpg",
+        "adventures/2026-09-everest-elevation-race/photo-1796370130260-3.jpg",
+        "adventures/2026-09-everest-elevation-race/photo-1796370130260-4.jpg",
+        "adventures/2026-09-everest-elevation-race/photo-1796370130260-5.jpg",
+        "adventures/2026-09-everest-elevation-race/photo-1796370130260-6.jpg",
+        "adventures/2026-09-everest-elevation-race/photo-1796370130260-7.jpg",
+        "adventures/2026-09-everest-elevation-race/photo-1796370130260-8.jpg",
+        "adventures/2026-09-everest-elevation-race/photo-1796370130260-9.jpg",
+        "adventures/2026-09-everest-elevation-race/photo-1796370130260-10.jpg",
+        "adventures/2026-09-everest-elevation-race/photo-1796370130260-12.jpg",
+        "adventures/2026-09-everest-elevation-race/photo-1796370130260-13.jpg",
+        "adventures/2026-09-everest-elevation-race/photo-1796370130260-14.jpg"
+      ]
     }
   ]
 }

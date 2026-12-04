@@ -1000,7 +1000,10 @@ async function loadHomeConfig() {
 function populateHomeForm() {
     if (!homeConfig) return;
 
-    document.getElementById('home-tagline').value = homeConfig.tagline || '';
+    const hero = homeConfig.hero || {};
+    document.getElementById('home-hero-title').value = hero.title || '';
+    document.getElementById('home-hero-text').value = hero.text || '';
+    populatePhotoSelect('home-hero-image', hero.image || '');
     document.getElementById('home-about').value = homeConfig.about || homeConfig.aboutParagraph1 || '';
 
     document.getElementById('home-current').value = homeConfig.professionalBackground?.current || '';
@@ -1009,7 +1012,7 @@ function populateHomeForm() {
     document.getElementById('home-technologies').value = homeConfig.professionalBackground?.technologies || '';
 
     document.getElementById('home-contact-intro').value = homeConfig.contactIntro || '';
-    populateContactImageSelect(homeConfig.contactImage || '');
+    populatePhotoSelect('home-contact-image', homeConfig.contactImage || '');
 
     // Initialize photo collection
     homePhotos = [...(homeConfig.allProfilePhotos || homeConfig.profilePhotos || [])];
@@ -1029,15 +1032,6 @@ function displayHomePhotoGrid() {
     grid.innerHTML = '';
 
     const allPhotos = [...homePhotos, ...newHomePhotos];
-    const selectedPhotos = homeConfig?.selectedProfilePhotos || homeConfig?.profilePhotos || [];
-
-    console.log('Displaying home photo grid:', {
-        totalPhotos: allPhotos.length,
-        existingPhotos: homePhotos.length,
-        newPhotos: newHomePhotos.length,
-        selectedCount: selectedPhotos.length,
-        selectedPhotos: selectedPhotos
-    });
 
     allPhotos.forEach((photo, index) => {
         const isExisting = index < homePhotos.length;
@@ -1046,19 +1040,15 @@ function displayHomePhotoGrid() {
         // will be uploaded under (assigned once in addNewHomePhotos)
         const actualPath = isExisting ? photo : photo.repoPath;
 
-        const isSelected = selectedPhotos.includes(actualPath);
-
         const photoDiv = document.createElement('div');
         photoDiv.className = 'photo-item';
-        photoDiv.dataset.photoPath = actualPath; // Store for easy access
-        photoDiv.dataset.photoIndex = index;
-        photoDiv.dataset.isExisting = isExisting;
-        if (isSelected) photoDiv.classList.add('selected');
+        photoDiv.style.cursor = 'default';
+        photoDiv.dataset.photoPath = actualPath;
+        photoDiv.title = isExisting ? actualPath : `${actualPath} (uploads on save)`;
 
-        // Create img element
         const img = document.createElement('img');
         img.src = photoPath;
-        img.alt = `Profile photo ${index + 1}`;
+        img.alt = `Photo ${index + 1}`;
         photoDiv.appendChild(img);
 
         // Create delete button (red X in top right)
@@ -1072,74 +1062,19 @@ function displayHomePhotoGrid() {
         };
         photoDiv.appendChild(deleteBtn);
 
-        // Create selected badge (like COVER badge)
-        if (isSelected) {
+        if (!isExisting) {
             const badge = document.createElement('div');
-            badge.className = 'selected-badge';
-            badge.innerHTML = '✓ SELECTED';
+            badge.className = 'cover-badge';
+            badge.textContent = 'NEW';
             photoDiv.appendChild(badge);
         }
-
-        // Make entire photo clickable to select/deselect
-        photoDiv.onclick = function(e) {
-            if (!e.target.classList.contains('remove-btn')) {
-                window.toggleHomePhotoSelection(index, isExisting);
-            }
-        };
-
-        console.log(`Photo ${index} created - selected: ${isSelected}`);
 
         grid.appendChild(photoDiv);
     });
 
     if (allPhotos.length === 0) {
         grid.innerHTML = '<p style="color: #999;">No photos uploaded yet. Upload photos above to get started.</p>';
-    } else {
-        console.log('Photo grid populated with', allPhotos.length, 'photos');
     }
-}
-
-// Toggle home photo selection
-window.toggleHomePhotoSelection = function(index, isExisting) {
-    console.log('Toggle photo selection:', { index, isExisting });
-
-    const allPhotos = [...homePhotos, ...newHomePhotos];
-    let selectedPhotos = [...(homeConfig?.selectedProfilePhotos || homeConfig?.profilePhotos || [])];
-
-    // Existing photos are repo paths; new photos carry their future repo path
-    let photoPath;
-    if (isExisting) {
-        photoPath = homePhotos[index];
-    } else {
-        photoPath = newHomePhotos[index - homePhotos.length].repoPath;
-    }
-
-    const isSelected = selectedPhotos.includes(photoPath);
-
-    console.log('Photo selection state:', { photoPath, isSelected, currentlySelected: selectedPhotos });
-
-    if (isSelected) {
-        // Deselect
-        selectedPhotos = selectedPhotos.filter(p => p !== photoPath);
-        console.log('Deselected photo:', photoPath);
-    } else {
-        // Select (max 2)
-        if (selectedPhotos.length >= 2) {
-            alert('You can only select 2 profile photos. Deselect one of the currently selected photos first by clicking it.');
-            return;
-        }
-        selectedPhotos.push(photoPath);
-        console.log('Selected photo:', photoPath);
-    }
-
-    // Update config
-    if (!homeConfig.selectedProfilePhotos) {
-        homeConfig.selectedProfilePhotos = [];
-    }
-    homeConfig.selectedProfilePhotos = selectedPhotos;
-
-    console.log('New selection:', selectedPhotos);
-    displayHomePhotoGrid();
 }
 
 // Delete home photo
@@ -1156,12 +1091,6 @@ window.deleteHomePhoto = function(index, isExisting) {
         console.log('Deleting existing photo:', photoPath);
         homePhotosToDelete.push(photoPath);
         homePhotos.splice(index, 1);
-
-        // Remove from selected if it was selected
-        if (homeConfig.selectedProfilePhotos) {
-            homeConfig.selectedProfilePhotos = homeConfig.selectedProfilePhotos.filter(p => p !== photoPath);
-            console.log('Removed from selected photos');
-        }
     } else {
         const newIndex = index - homePhotos.length;
         console.log('Deleting new photo at index:', newIndex);
@@ -1264,8 +1193,11 @@ function collectHomeConfig() {
     const value = id => document.getElementById(id).value.trim();
     return {
         allProfilePhotos: homePhotos, // All photos in collection
-        selectedProfilePhotos: homeConfig?.selectedProfilePhotos || [],
-        tagline: value('home-tagline'),
+        hero: {
+            image: document.getElementById('home-hero-image').value || '',
+            title: value('home-hero-title'),
+            text: value('home-hero-text')
+        },
         about: value('home-about'),
         professionalBackground: {
             current: value('home-current'),
@@ -1279,9 +1211,9 @@ function collectHomeConfig() {
     };
 }
 
-// Fill the contact-page photo select from the saved profile photo collection
-function populateContactImageSelect(current) {
-    const select = document.getElementById('home-contact-image');
+// Fill a photo <select> (hero photo, contact photo) from the saved collection
+function populatePhotoSelect(selectId, current) {
+    const select = document.getElementById(selectId);
     if (!select) return;
     select.innerHTML = '<option value="">None</option>';
 
@@ -1335,7 +1267,7 @@ async function saveHomeConfig(config, newPhotos = [], photosToDelete = []) {
         photosToDelete.forEach(photoPath => {
             treeItems.push({ path: photoPath, sha: null, mode: '100644', type: 'blob' });
             config.allProfilePhotos = config.allProfilePhotos.filter(p => p !== photoPath);
-            config.selectedProfilePhotos = (config.selectedProfilePhotos || []).filter(p => p !== photoPath);
+            if (config.hero && config.hero.image === photoPath) config.hero.image = '';
             if (config.contactImage === photoPath) config.contactImage = '';
         });
 

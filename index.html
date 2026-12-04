@@ -18,18 +18,22 @@
         </div>
     </nav>
 
-    <section id="home" class="about">
-        <div class="container">
-            <h2>Adam McAvoy</h2>
-            <div class="profile-images">
-                <div class="profile-image">
-                    <img src="photos/profile-1.jpg" alt="Adam McAvoy">
-                </div>
-                <div class="profile-image">
-                    <img src="photos/profile-2.jpg" alt="Adam McAvoy Graduation">
-                </div>
+    <!-- Hero: text on the left, photo on the right fading into a sky-to-snow
+         gradient. Fallback content; home.js overwrites it from home-config.json -->
+    <section id="home" class="home-hero">
+        <img class="home-hero-photo" id="home-hero-photo" src="photos/home-hero.jpg" alt="">
+        <div class="container home-hero-inner">
+            <div class="home-hero-text" id="home-hero-text">
+                <h1 id="home-hero-title">Adam McAvoy</h1>
+                <p>I am a full stack software engineer based in Denver CO.</p>
+                <p>I'm passionate about coding, but this is my place to share outdoor adventures.</p>
             </div>
-            <p class="tagline">Software Engineer | Outdoor Adventurer</p>
+        </div>
+    </section>
+
+    <section class="about">
+        <div class="container">
+            <h2>About Me</h2>
             <div class="about-content">
                 <div class="about-text">
                     <p>I'm a Software Engineer based in Denver, Colorado, where I've found the perfect balance between my passion for technology and love for the outdoors. With 3.5 years of professional experience building enterprise applications and data pipelines, I'm currently exploring personal projects and working as a Software Engineer at Alarm.com where I can continue to grow as an engineer. This website is my space to share my outdoor adventures. I hope you enjoy the content and please feel free to reach out with any interest or questions!</p>

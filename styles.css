@@ -145,25 +145,60 @@ body {
     font-weight: 600;
 }
 
-/* Hero Section */
-.hero {
-    background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+/* Home hero: text on the left, photo on the right. The photo's left and
+   bottom edges are masked to transparent so it dissolves into the section's
+   sky-blue-to-snow-white gradient, which in turn ends in the white About
+   section below. The gradient stops are sampled from the photo's own edges. */
+.home-hero {
+    --hero-sky: #3d6dad;
+    --hero-sky-light: #6b8fc2;
+    --hero-snow: #d4dbec;
+    position: relative;
+    overflow: hidden;
+    min-height: min(78vh, 760px);
+    display: flex;
+    align-items: center;
+    background: linear-gradient(180deg, var(--hero-sky) 0%, var(--hero-sky-light) 42%, var(--hero-snow) 82%, var(--white) 100%);
     color: var(--white);
-    padding: 8rem 0;
-    text-align: center;
 }
 
-.hero h1 {
+.home-hero-photo {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 62%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 45%), linear-gradient(to bottom, #000 78%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(to right, transparent 0%, #000 45%), linear-gradient(to bottom, #000 78%, transparent 100%);
+    mask-composite: intersect;
+}
+
+.home-hero-inner {
+    position: relative;
+    width: 100%;
+    padding-top: 4rem;
+    padding-bottom: 6rem;
+}
+
+.home-hero-text {
+    max-width: 540px;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.home-hero-text h1 {
     font-size: 3.5rem;
-    margin-bottom: 1rem;
+    line-height: 1.1;
+    margin-bottom: 1.25rem;
 }
 
-.tagline {
-    font-size: 1.3rem;
-    margin-bottom: 2rem;
-    font-weight: 300;
-    text-align: center;
-    color: var(--text-color);
+.home-hero-text p {
+    font-size: 1.25rem;
+    line-height: 1.6;
+    margin-bottom: 0.75rem;
 }
 
 .subtitle {
@@ -182,42 +217,6 @@ body {
     font-size: 2.5rem;
     margin-bottom: 2rem;
     color: var(--primary-color);
-    text-align: center;
-}
-
-.profile-images {
-    display: flex;
-    justify-content: center;
-    gap: 2rem;
-    margin: 2rem 0 3rem;
-}
-
-.profile-image {
-    width: 250px;
-    height: 250px;
-    border-radius: 50%;
-    overflow: hidden;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-    border: 4px solid var(--primary-color);
-}
-
-.profile-image img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
-.profile-image.placeholder {
-    background-color: var(--light-color);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-style: dashed;
-}
-
-.placeholder-text {
-    color: #999;
-    font-style: italic;
     text-align: center;
 }
 
@@ -1000,23 +999,36 @@ footer {
         font-size: 0.9rem;
     }
 
-    .hero h1 {
+    /* Hero stacks: photo on top fading down into the blue, text under it */
+    .home-hero {
+        --hero-sky-light: var(--hero-sky);
+        min-height: 0;
+        display: block;
+        background: linear-gradient(180deg, var(--hero-sky) 0%, var(--hero-sky) 80%, var(--hero-snow) 94%, var(--white) 100%);
+    }
+
+    .home-hero-photo {
+        position: relative;
+        display: block;
+        width: 100%;
+        height: 46vh;
+        -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent 100%);
+        -webkit-mask-composite: source-over;
+        mask-image: linear-gradient(to bottom, #000 60%, transparent 100%);
+        mask-composite: add;
+    }
+
+    .home-hero-inner {
+        padding-top: 0;
+        padding-bottom: 3.5rem;
+    }
+
+    .home-hero-text h1 {
         font-size: 2.5rem;
     }
 
-    .tagline {
-        font-size: 1.2rem;
-    }
-
-    .profile-images {
-        flex-direction: column;
-        align-items: center;
-        gap: 1.5rem;
-    }
-
-    .profile-image {
-        width: 200px;
-        height: 200px;
+    .home-hero-text p {
+        font-size: 1.1rem;
     }
 
     .about-content {
@@ -1066,11 +1078,11 @@ footer {
 }
 
 @media (max-width: 480px) {
-    .hero {
-        padding: 5rem 0;
+    .home-hero-photo {
+        height: 38vh;
     }
 
-    .hero h1 {
+    .home-hero-text h1 {
         font-size: 2rem;
     }
 
@@ -1078,11 +1090,6 @@ footer {
         flex-wrap: wrap;
         justify-content: center;
         gap: 0.5rem;
-    }
-
-    .profile-image {
-        width: 180px;
-        height: 180px;
     }
 }
 

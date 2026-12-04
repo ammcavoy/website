@@ -904,35 +904,49 @@
             <p>Update the text content on your home page.</p>
 
             <form id="home-form">
-                <h3>Profile Photos</h3>
+                <h3>Photo Collection</h3>
                 <div class="form-group">
-                    <label for="home-photo-files">Upload New Profile Photos</label>
+                    <label for="home-photo-files">Upload Photos</label>
                     <div id="home-photo-drop-zone" class="photo-drop-zone">
                         <input type="file" id="home-photo-files" accept="image/*" multiple style="display: none;">
                         <p>Drag photos here or <button type="button" class="browse-btn" onclick="document.getElementById('home-photo-files').click()">Browse Files</button></p>
                     </div>
-                    <small>Upload additional photos to your collection</small>
+                    <small>Photos for the hero banner and the contact page. Save after uploading, then pick them in the selects below.</small>
                 </div>
 
                 <div id="home-photos-section" style="margin-top: 1rem; margin-bottom: 1.5rem;">
-                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Profile Photo Collection</label>
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Current Photos</label>
                     <p style="margin-bottom: 1rem; color: #666; font-size: 0.95rem;">
-                        Click a photo to select it (max 2). Click the red X to delete.
+                        Click the red X to delete a photo. It is removed when you save.
                     </p>
                     <div id="home-photo-grid" class="photo-grid"></div>
                 </div>
 
-                <h3>Text Content</h3>
+                <h3>Hero Banner</h3>
                 <div class="form-group">
-                    <label for="home-tagline">Tagline *</label>
-                    <input type="text" id="home-tagline" placeholder="e.g., Software Engineer | Outdoor Adventurer | Explorer" required>
-                    <small>Appears below your name on the home page</small>
+                    <label for="home-hero-image">Hero Photo <small>(optional)</small></label>
+                    <select id="home-hero-image">
+                        <option value="">None</option>
+                    </select>
+                    <small>Shown on the right of the banner, fading into a sky-to-snow gradient. A wide landscape photo with sky at the top works best.</small>
                 </div>
 
                 <div class="form-group">
+                    <label for="home-hero-title">Hero Title *</label>
+                    <input type="text" id="home-hero-title" placeholder="e.g., Adam McAvoy" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="home-hero-text">Hero Text</label>
+                    <textarea id="home-hero-text" rows="3" placeholder="One line per paragraph"></textarea>
+                    <small>Each line becomes its own paragraph under the title.</small>
+                </div>
+
+                <h3>About Me</h3>
+                <div class="form-group">
                     <label for="home-about">About Section *</label>
                     <textarea id="home-about" rows="6" required></textarea>
-                    <small>Main about text that appears on the home page</small>
+                    <small>Main about text below the banner. Separate paragraphs with a blank line.</small>
                 </div>
 
                 <h3>Professional Background</h3>
@@ -976,7 +990,7 @@
                     <select id="home-contact-image">
                         <option value="">None</option>
                     </select>
-                    <small>Choose from the profile photo collection on the Home page. Upload new photos there and save first; they appear here afterwards.</small>
+                    <small>Choose from the photo collection on the Home page. Upload new photos there and save first; they appear here afterwards.</small>
                 </div>
 
                 <div class="form-group">

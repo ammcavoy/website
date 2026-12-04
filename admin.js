@@ -25,9 +25,6 @@ const NEW_COVER_PREFIX = 'new:';
 
 // Home page management variables
 let homeConfig = null;
-let homePhotos = [];
-let homePhotosToDelete = [];
-let newHomePhotos = [];
 
 // Initialization - Load site config and any saved token
 window.addEventListener('DOMContentLoaded', async () => {
@@ -984,6 +981,119 @@ async function saveTabsConfig(coverChanges = null) {
 }
 
 // Home Page Management
+//
+// home-config.json is edited by two forms (Home, Contact) that both save the
+// whole file. Photos live in two independent collections, each a drop zone
+// plus a click-to-select grid: heroPhotos (hero.image, the banner) and
+// contactPhotos (contactImage, beside the contact form). Files are saved as
+// photos/<prefix>-<ts>-<n>.<ext>.
+
+class PhotoCollection {
+    constructor({ key, prefix, gridId, dropZoneId, inputId, label }) {
+        Object.assign(this, { key, prefix, gridId, dropZoneId, inputId, label });
+        this.existing = [];   // repo paths already in the repo
+        this.newFiles = [];   // Files queued for upload (file.repoPath set)
+        this.toDelete = [];   // repo paths removed from the collection
+        this.selected = '';   // repo path (or a pending file's repoPath)
+    }
+
+    init() {
+        setupPhotoDropZone(this.dropZoneId, this.inputId, files => this.add(files));
+    }
+
+    load(paths, selected) {
+        this.existing = [...paths];
+        if (selected && !this.existing.includes(selected)) this.existing.push(selected);
+        this.newFiles.forEach(file => URL.revokeObjectURL(file.previewUrl));
+        this.newFiles = [];
+        this.toDelete = [];
+        this.selected = selected || '';
+        this.render();
+    }
+
+    // Each file gets its repo path now, so selecting it before saving
+    // records the right path (the extension is fixed up again on upload)
+    add(files) {
+        const stamp = Date.now();
+        files.forEach((file, i) => {
+            file.repoPath = `photos/${this.prefix}-${stamp}-${this.newFiles.length + i}.${uploadExtension(file)}`;
+            file.previewUrl = URL.createObjectURL(file);
+        });
+        this.newFiles.push(...files);
+        this.render();
+    }
+
+    entries() {
+        return [
+            ...this.existing.map((path, index) => ({ ref: path, src: path, isNew: false, index })),
+            ...this.newFiles.map((file, index) => ({ ref: file.repoPath, src: file.previewUrl, isNew: true, index }))
+        ];
+    }
+
+    remove(entry) {
+        if (entry.isNew) {
+            URL.revokeObjectURL(this.newFiles[entry.index].previewUrl);
+            this.newFiles.splice(entry.index, 1);
+        } else {
+            if (!confirm(`Delete this ${this.label} photo? The file is removed from the repo when you save.`)) return;
+            this.toDelete.push(entry.ref);
+            this.existing.splice(entry.index, 1);
+        }
+        if (this.selected === entry.ref) this.selected = '';
+        this.render();
+    }
+
+    render() {
+        const grid = document.getElementById(this.gridId);
+        if (!grid) return;
+        grid.innerHTML = '';
+        const entries = this.entries();
+        if (entries.length === 0) {
+            grid.innerHTML = '<p style="color: #999; grid-column: 1 / -1;">No photos yet. Upload some above.</p>';
+        }
+
+        entries.forEach(entry => {
+            const isSelected = entry.ref === this.selected;
+            const item = document.createElement('div');
+            item.className = 'photo-item' + (isSelected ? ' cover' : '');
+            item.title = (entry.isNew ? `${entry.ref} (uploads on save)` : entry.ref) + (isSelected ? ' — click to use none' : ' — click to use');
+            item.onclick = () => {
+                this.selected = isSelected ? '' : entry.ref;
+                this.render();
+            };
+
+            const img = document.createElement('img');
+            img.src = entry.src;
+            img.alt = '';
+            item.appendChild(img);
+
+            const deleteBtn = document.createElement('button');
+            deleteBtn.type = 'button';
+            deleteBtn.className = 'remove-btn';
+            deleteBtn.title = 'Delete photo';
+            deleteBtn.innerHTML = '&times;';
+            deleteBtn.onclick = e => { e.stopPropagation(); this.remove(entry); };
+            item.appendChild(deleteBtn);
+
+            if (isSelected || entry.isNew) {
+                const badge = document.createElement('div');
+                badge.className = 'cover-badge';
+                badge.textContent = isSelected ? (entry.isNew ? '✓ SELECTED (new)' : '✓ SELECTED') : 'NEW';
+                item.appendChild(badge);
+            }
+            grid.appendChild(item);
+        });
+    }
+}
+
+const heroPhotos = new PhotoCollection({
+    key: 'heroPhotos', prefix: 'hero', label: 'hero',
+    gridId: 'home-hero-photo-grid', dropZoneId: 'home-hero-drop-zone', inputId: 'home-hero-files'
+});
+const contactPhotos = new PhotoCollection({
+    key: 'contactPhotos', prefix: 'profile', label: 'contact',
+    gridId: 'home-contact-photo-grid', dropZoneId: 'home-contact-drop-zone', inputId: 'home-contact-files'
+});
 
 // Load home page configuration
 async function loadHomeConfig() {
@@ -996,14 +1106,15 @@ async function loadHomeConfig() {
     }
 }
 
-// Populate home page form with current values
+// Populate the Home and Contact forms with current values
 function populateHomeForm() {
     if (!homeConfig) return;
 
     const hero = homeConfig.hero || {};
     document.getElementById('home-hero-title').value = hero.title || '';
     document.getElementById('home-hero-text').value = hero.text || '';
-    populatePhotoSelect('home-hero-image', hero.image || '');
+    heroPhotos.load(homeConfig.heroPhotos || [], hero.image || '');
+
     document.getElementById('home-about').value = homeConfig.about || homeConfig.aboutParagraph1 || '';
 
     document.getElementById('home-current').value = homeConfig.professionalBackground?.current || '';
@@ -1012,189 +1123,17 @@ function populateHomeForm() {
     document.getElementById('home-technologies').value = homeConfig.professionalBackground?.technologies || '';
 
     document.getElementById('home-contact-intro').value = homeConfig.contactIntro || '';
-    populatePhotoSelect('home-contact-image', homeConfig.contactImage || '');
-
-    // Initialize photo collection
-    homePhotos = [...(homeConfig.allProfilePhotos || homeConfig.profilePhotos || [])];
-    homePhotosToDelete = [];
-    newHomePhotos = [];
-    displayHomePhotoGrid();
+    // allProfilePhotos is the pre-2026-12-04 name of the contact collection
+    contactPhotos.load(homeConfig.contactPhotos || homeConfig.allProfilePhotos || [], homeConfig.contactImage || '');
 }
-
-// Display home page photo grid
-function displayHomePhotoGrid() {
-    const grid = document.getElementById('home-photo-grid');
-    if (!grid) {
-        console.error('home-photo-grid element not found');
-        return;
-    }
-
-    grid.innerHTML = '';
-
-    const allPhotos = [...homePhotos, ...newHomePhotos];
-
-    allPhotos.forEach((photo, index) => {
-        const isExisting = index < homePhotos.length;
-        const photoPath = isExisting ? photo : URL.createObjectURL(photo);
-        // Existing photos are repo paths; new photos carry the repo path they
-        // will be uploaded under (assigned once in addNewHomePhotos)
-        const actualPath = isExisting ? photo : photo.repoPath;
-
-        const photoDiv = document.createElement('div');
-        photoDiv.className = 'photo-item';
-        photoDiv.style.cursor = 'default';
-        photoDiv.dataset.photoPath = actualPath;
-        photoDiv.title = isExisting ? actualPath : `${actualPath} (uploads on save)`;
-
-        const img = document.createElement('img');
-        img.src = photoPath;
-        img.alt = `Photo ${index + 1}`;
-        photoDiv.appendChild(img);
-
-        // Create delete button (red X in top right)
-        const deleteBtn = document.createElement('button');
-        deleteBtn.type = 'button';
-        deleteBtn.className = 'remove-btn';
-        deleteBtn.innerHTML = '&times;';
-        deleteBtn.onclick = function(e) {
-            e.stopPropagation();
-            window.deleteHomePhoto(index, isExisting);
-        };
-        photoDiv.appendChild(deleteBtn);
-
-        if (!isExisting) {
-            const badge = document.createElement('div');
-            badge.className = 'cover-badge';
-            badge.textContent = 'NEW';
-            photoDiv.appendChild(badge);
-        }
-
-        grid.appendChild(photoDiv);
-    });
-
-    if (allPhotos.length === 0) {
-        grid.innerHTML = '<p style="color: #999;">No photos uploaded yet. Upload photos above to get started.</p>';
-    }
-}
-
-// Delete home photo
-window.deleteHomePhoto = function(index, isExisting) {
-    console.log('Delete photo clicked:', { index, isExisting });
-
-    if (!confirm('Are you sure you want to delete this photo from your collection? It will be removed when you save.')) {
-        console.log('Delete cancelled by user');
-        return;
-    }
-
-    if (isExisting) {
-        const photoPath = homePhotos[index];
-        console.log('Deleting existing photo:', photoPath);
-        homePhotosToDelete.push(photoPath);
-        homePhotos.splice(index, 1);
-    } else {
-        const newIndex = index - homePhotos.length;
-        console.log('Deleting new photo at index:', newIndex);
-        newHomePhotos.splice(newIndex, 1);
-    }
-
-    console.log('Photos remaining:', { existing: homePhotos.length, new: newHomePhotos.length });
-    displayHomePhotoGrid();
-}
-
-// Queue new home photos. Each File gets the repo path it will be saved
-// under right away, so selecting it before saving records the right path
-// (the old code generated a different timestamp at display and at upload).
-function addNewHomePhotos(files) {
-    const stamp = Date.now();
-    files.forEach((file, i) => {
-        file.repoPath = `photos/profile-${stamp}-${newHomePhotos.length + i}.${uploadExtension(file)}`;
-    });
-    newHomePhotos.push(...files);
-    displayHomePhotoGrid();
-}
-
-// Handle photo file selection
-document.addEventListener('DOMContentLoaded', () => {
-    const photoInput = document.getElementById('home-photo-files');
-    if (photoInput) {
-        photoInput.addEventListener('change', function() {
-            addNewHomePhotos(Array.from(this.files));
-            this.value = ''; // Reset input
-        });
-    }
-
-    // Setup drag-and-drop for home photos
-    const dropZone = document.getElementById('home-photo-drop-zone');
-    if (dropZone) {
-        dropZone.addEventListener('dragenter', (e) => {
-            e.preventDefault();
-            dropZone.classList.add('drag-over');
-        });
-
-        dropZone.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'copy';
-        });
-
-        dropZone.addEventListener('dragleave', (e) => {
-            // Only remove highlight if leaving the drop zone entirely
-            if (e.target === dropZone) {
-                dropZone.classList.remove('drag-over');
-            }
-        });
-
-        dropZone.addEventListener('drop', (e) => {
-            e.preventDefault();
-            dropZone.classList.remove('drag-over');
-
-            const files = Array.from(e.dataTransfer.files).filter(file =>
-                file.type.startsWith('image/')
-            );
-
-            if (files.length > 0) {
-                addNewHomePhotos(files);
-            }
-        });
-
-        // Make the entire drop zone clickable to open file picker
-        dropZone.addEventListener('click', (e) => {
-            // Don't trigger if clicking the button
-            if (!e.target.classList.contains('browse-btn')) {
-                document.getElementById('home-photo-files').click();
-            }
-        });
-    }
-});
-
-// Handle Home / Contact form submission
-document.addEventListener('DOMContentLoaded', () => {
-    // The Home and Contact forms both write the whole of home-config.json.
-    // Every field of both forms stays in the DOM, so collectHomeConfig() can
-    // read everything whichever form was submitted.
-    [['home-form', 'Home page'], ['contact-admin-form', 'Contact page']].forEach(([formId, label]) => {
-        const form = document.getElementById(formId);
-        if (!form) return;
-        form.addEventListener('submit', async function(e) {
-            e.preventDefault();
-            try {
-                await saveHomeConfig(collectHomeConfig(), newHomePhotos, homePhotosToDelete);
-                alert(`${label} updated successfully!`);
-                // Reload to show new photos
-                await loadHomeConfig();
-            } catch (error) {
-                alert(`Error saving ${label.toLowerCase()}: ` + error.message);
-            }
-        });
-    });
-});
 
 // Read every home-config.json field from the Home and Contact admin forms
 function collectHomeConfig() {
     const value = id => document.getElementById(id).value.trim();
     return {
-        allProfilePhotos: homePhotos, // All photos in collection
+        heroPhotos: [...heroPhotos.existing],
         hero: {
-            image: document.getElementById('home-hero-image').value || '',
+            image: heroPhotos.selected,
             title: value('home-hero-title'),
             text: value('home-hero-text')
         },
@@ -1206,35 +1145,41 @@ function collectHomeConfig() {
             technologies: value('home-technologies')
         },
         // contact.html
-        contactImage: document.getElementById('home-contact-image').value || '',
+        contactPhotos: [...contactPhotos.existing],
+        contactImage: contactPhotos.selected,
         contactIntro: value('home-contact-intro')
     };
 }
 
-// Fill a photo <select> (hero photo, contact photo) from the saved collection
-function populatePhotoSelect(selectId, current) {
-    const select = document.getElementById(selectId);
-    if (!select) return;
-    select.innerHTML = '<option value="">None</option>';
+// Upload a collection's queued files and apply its deletions to the tree.
+// Returns the collection's selected photo as a final repo path.
+async function commitPhotoCollection(collection, config, treeItems, progressLabel) {
+    const files = collection.newFiles;
+    let selected = collection.selected;
 
-    (homeConfig?.allProfilePhotos || []).forEach(path => {
-        const option = document.createElement('option');
-        option.value = path;
-        option.textContent = path.split('/').pop();
-        select.appendChild(option);
-    });
-
-    if (current && !Array.from(select.options).some(o => o.value === current)) {
-        const option = document.createElement('option');
-        option.value = current;
-        option.textContent = `${current} (current)`;
-        select.appendChild(option);
+    for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        showProgress(`Uploading ${progressLabel} photo ${i + 1}/${files.length}...`, 10 + (i / files.length) * 40);
+        const prepared = await prepareImageForUpload(file);
+        // A small JPEG passes through unchanged, so the path's extension may
+        // differ from the pre-assigned one; keep them in step.
+        const finalPath = file.repoPath.replace(/\.[a-z0-9]+$/i, `.${prepared.ext}`);
+        if (selected === file.repoPath) selected = finalPath;
+        file.repoPath = finalPath;
+        const sha = await uploadFileBlob(file, prepared);
+        treeItems.push({ path: finalPath, sha: sha, mode: '100644', type: 'blob' });
+        if (!config[collection.key].includes(finalPath)) config[collection.key].push(finalPath);
     }
-    select.value = current;
+
+    collection.toDelete.filter(path => path.startsWith('photos/')).forEach(path => {
+        treeItems.push({ path: path, sha: null, mode: '100644', type: 'blob' });
+    });
+    config[collection.key] = config[collection.key].filter(p => !collection.toDelete.includes(p));
+    return collection.toDelete.includes(selected) ? '' : selected;
 }
 
-// Save home config to GitHub
-async function saveHomeConfig(config, newPhotos = [], photosToDelete = []) {
+// Save home config (both forms) to GitHub in one commit
+async function saveHomeConfig(config) {
     if (!githubToken) {
         throw new Error('Please save your GitHub token first');
     }
@@ -1245,31 +1190,8 @@ async function saveHomeConfig(config, newPhotos = [], photosToDelete = []) {
     try {
         const treeItems = [];
 
-        // Upload new photos under the paths assigned when they were added
-        for (let i = 0; i < newPhotos.length; i++) {
-            const photo = newPhotos[i];
-            showProgress(`Uploading photo ${i + 1}/${newPhotos.length}...`, 10 + (i / newPhotos.length) * 40);
-
-            const prepared = await prepareImageForUpload(photo);
-            // A small JPEG passes through unchanged, so the path's extension may
-            // differ from the pre-assigned one; keep them in step.
-            const photoPath = (photo.repoPath || `photos/profile-${Date.now()}-${i}.jpg`).replace(/\.[a-z0-9]+$/i, `.${prepared.ext}`);
-            photo.repoPath = photoPath;
-            const sha = await uploadFileBlob(photo, prepared);
-            treeItems.push({ path: photoPath, sha: sha, mode: '100644', type: 'blob' });
-
-            if (!config.allProfilePhotos.includes(photoPath)) {
-                config.allProfilePhotos.push(photoPath);
-            }
-        }
-
-        // Deleted photos: remove the file and every reference to it
-        photosToDelete.forEach(photoPath => {
-            treeItems.push({ path: photoPath, sha: null, mode: '100644', type: 'blob' });
-            config.allProfilePhotos = config.allProfilePhotos.filter(p => p !== photoPath);
-            if (config.hero && config.hero.image === photoPath) config.hero.image = '';
-            if (config.contactImage === photoPath) config.contactImage = '';
-        });
+        config.hero.image = await commitPhotoCollection(heroPhotos, config, treeItems, 'hero');
+        config.contactImage = await commitPhotoCollection(contactPhotos, config, treeItems, 'contact');
 
         showProgress('Uploading configuration...', 55);
         const configBlob = await createBlob(encodeBase64Utf8(JSON.stringify(config, null, 2)));
@@ -1286,3 +1208,27 @@ async function saveHomeConfig(config, newPhotos = [], photosToDelete = []) {
         throw error;
     }
 }
+
+// Wire up the photo drop zones and the Home / Contact form submissions
+document.addEventListener('DOMContentLoaded', () => {
+    heroPhotos.init();
+    contactPhotos.init();
+
+    // Both forms write the whole of home-config.json. Every field of both
+    // forms stays in the DOM, so collectHomeConfig() can read everything
+    // whichever form was submitted.
+    [['home-form', 'Home page'], ['contact-admin-form', 'Contact page']].forEach(([formId, label]) => {
+        const form = document.getElementById(formId);
+        if (!form) return;
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            try {
+                await saveHomeConfig(collectHomeConfig());
+                alert(`${label} updated successfully!`);
+                await loadHomeConfig();
+            } catch (error) {
+                alert(`Error saving ${label.toLowerCase()}: ` + error.message);
+            }
+        });
+    });
+});

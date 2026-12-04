@@ -13,6 +13,11 @@
     --light-color: #f4f4f4;
     --text-color: #333;
     --white: #ffffff;
+    /* Home page / nav palette (2026-12-04) */
+    --royal-blue: #1f3d8f;   /* titles, nav text */
+    --soft-blue: #5b7cc4;    /* subtext, accents */
+    --faint-blue: #e3ebf8;   /* nav background, tinted panels */
+    --faint-blue-dark: #cfdcf2;
 }
 
 body {
@@ -29,13 +34,13 @@ body {
 
 /* Navigation */
 .navbar {
-    background-color: var(--dark-color);
-    color: var(--white);
+    background-color: var(--faint-blue);
+    color: var(--royal-blue);
     padding: 1rem 0;
     position: sticky;
     top: 0;
     z-index: 100;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    box-shadow: 0 2px 6px rgba(31, 61, 143, 0.12);
 }
 
 .navbar .container {
@@ -62,18 +67,19 @@ body {
 }
 
 .nav-menu a {
-    color: var(--white);
+    color: var(--royal-blue);
     text-decoration: none;
     transition: color 0.3s ease;
 }
 
 .nav-menu a:hover {
-    color: var(--accent-color);
+    color: var(--soft-blue);
 }
 
 .nav-menu a.active {
-    color: var(--accent-color);
+    color: var(--royal-blue);
     font-weight: 600;
+    border-bottom: 2px solid var(--soft-blue);
 }
 
 /* Top-nav dropdown for tabs with subtypes (replaces the old subtype bar) */
@@ -101,9 +107,9 @@ body {
     margin: 0;
     padding: 0.5rem 0;
     list-style: none;
-    background-color: var(--dark-color);
+    background-color: var(--faint-blue);
     border-radius: 0 0 6px 6px;
-    box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+    box-shadow: 0 8px 16px rgba(31, 61, 143, 0.18);
     z-index: 200;
 }
 
@@ -131,35 +137,36 @@ body {
 .nav-dropdown a {
     display: block;
     padding: 0.55rem 1.25rem;
-    color: rgba(255, 255, 255, 0.85);
+    color: var(--royal-blue);
     font-weight: normal;
+    border-bottom: none;
 }
 
 .nav-dropdown a:hover {
-    background-color: rgba(255, 255, 255, 0.08);
-    color: var(--white);
+    background-color: rgba(31, 61, 143, 0.08);
+    color: var(--royal-blue);
 }
 
 .nav-dropdown a.active {
-    color: var(--accent-color);
+    color: var(--soft-blue);
     font-weight: 600;
+    border-bottom: none;
 }
 
 /* Home hero: text on the left, photo on the right. The photo's left and
    bottom edges are masked to transparent so it dissolves into the section's
-   sky-blue-to-snow-white gradient, which in turn ends in the white About
-   section below. The gradient stops are sampled from the photo's own edges. */
+   pale-blue-to-white gradient, which in turn ends in the white About section
+   below. Dark royal blue title, softer blue subtext. */
 .home-hero {
-    --hero-sky: #3d6dad;
-    --hero-sky-light: #6b8fc2;
-    --hero-snow: #d4dbec;
+    --hero-top: var(--faint-blue-dark);
+    --hero-mid: var(--faint-blue);
     position: relative;
     overflow: hidden;
     min-height: min(78vh, 760px);
     display: flex;
     align-items: center;
-    background: linear-gradient(180deg, var(--hero-sky) 0%, var(--hero-sky-light) 42%, var(--hero-snow) 82%, var(--white) 100%);
-    color: var(--white);
+    background: linear-gradient(180deg, var(--hero-top) 0%, var(--hero-mid) 45%, #f6f8fd 80%, var(--white) 100%);
+    color: var(--royal-blue);
 }
 
 .home-hero-photo {
@@ -186,19 +193,20 @@ body {
 
 .home-hero-text {
     max-width: 540px;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
 .home-hero-text h1 {
     font-size: 3.5rem;
     line-height: 1.1;
     margin-bottom: 1.25rem;
+    color: var(--royal-blue);
 }
 
 .home-hero-text p {
     font-size: 1.25rem;
     line-height: 1.6;
     margin-bottom: 0.75rem;
+    color: var(--soft-blue);
 }
 
 .subtitle {
@@ -216,7 +224,7 @@ body {
 .about h2 {
     font-size: 2.5rem;
     margin-bottom: 2rem;
-    color: var(--primary-color);
+    color: var(--royal-blue);
     text-align: center;
 }
 
@@ -234,14 +242,14 @@ body {
 }
 
 .about-highlights {
-    background-color: var(--light-color);
+    background-color: var(--faint-blue);
     padding: 2rem;
     border-radius: 8px;
-    border-left: 4px solid var(--primary-color);
+    border-left: 4px solid var(--soft-blue);
 }
 
 .about-highlights h3 {
-    color: var(--primary-color);
+    color: var(--royal-blue);
     margin-bottom: 1rem;
     font-size: 1.5rem;
 }
@@ -252,7 +260,7 @@ body {
 
 .about-highlights li {
     padding: 0.5rem 0;
-    border-bottom: 1px solid #ddd;
+    border-bottom: 1px solid var(--faint-blue-dark);
 }
 
 .about-highlights li:last-child {
@@ -1001,10 +1009,9 @@ footer {
 
     /* Hero stacks: photo on top fading down into the blue, text under it */
     .home-hero {
-        --hero-sky-light: var(--hero-sky);
         min-height: 0;
         display: block;
-        background: linear-gradient(180deg, var(--hero-sky) 0%, var(--hero-sky) 80%, var(--hero-snow) 94%, var(--white) 100%);
+        background: linear-gradient(180deg, var(--hero-top) 0%, var(--hero-top) 82%, var(--white) 100%);
     }
 
     .home-hero-photo {

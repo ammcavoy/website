@@ -904,31 +904,15 @@
             <p>Update the text content on your home page.</p>
 
             <form id="home-form">
-                <h3>Photo Collection</h3>
-                <div class="form-group">
-                    <label for="home-photo-files">Upload Photos</label>
-                    <div id="home-photo-drop-zone" class="photo-drop-zone">
-                        <input type="file" id="home-photo-files" accept="image/*" multiple style="display: none;">
-                        <p>Drag photos here or <button type="button" class="browse-btn" onclick="document.getElementById('home-photo-files').click()">Browse Files</button></p>
-                    </div>
-                    <small>Photos for the hero banner and the contact page. Save after uploading, then pick them in the selects below.</small>
-                </div>
-
-                <div id="home-photos-section" style="margin-top: 1rem; margin-bottom: 1.5rem;">
-                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Current Photos</label>
-                    <p style="margin-bottom: 1rem; color: #666; font-size: 0.95rem;">
-                        Click the red X to delete a photo. It is removed when you save.
-                    </p>
-                    <div id="home-photo-grid" class="photo-grid"></div>
-                </div>
-
                 <h3>Hero Banner</h3>
                 <div class="form-group">
-                    <label for="home-hero-image">Hero Photo <small>(optional)</small></label>
-                    <select id="home-hero-image">
-                        <option value="">None</option>
-                    </select>
-                    <small>Shown on the right of the banner, fading into a sky-to-snow gradient. A wide landscape photo with sky at the top works best.</small>
+                    <label for="home-hero-files">Hero Photos</label>
+                    <div id="home-hero-drop-zone" class="photo-drop-zone">
+                        <input type="file" id="home-hero-files" accept="image/*" multiple style="display: none;">
+                        <p>Drag photos here or <button type="button" class="browse-btn" onclick="document.getElementById('home-hero-files').click()">Browse Files</button></p>
+                    </div>
+                    <small>Click a photo to show it on the right of the banner (click it again for none). A wide landscape shot with sky at the top blends best. The red X deletes a photo when you save.</small>
+                    <div id="home-hero-photo-grid" class="photo-grid"></div>
                 </div>
 
                 <div class="form-group">
@@ -986,11 +970,13 @@
                 <h3>Contact Page Content</h3>
 
                 <div class="form-group">
-                    <label for="home-contact-image">Photo Beside the Form <small>(optional)</small></label>
-                    <select id="home-contact-image">
-                        <option value="">None</option>
-                    </select>
-                    <small>Choose from the photo collection on the Home page. Upload new photos there and save first; they appear here afterwards.</small>
+                    <label for="home-contact-files">Photo Beside the Form <small>(optional)</small></label>
+                    <div id="home-contact-drop-zone" class="photo-drop-zone">
+                        <input type="file" id="home-contact-files" accept="image/*" multiple style="display: none;">
+                        <p>Drag photos here or <button type="button" class="browse-btn" onclick="document.getElementById('home-contact-files').click()">Browse Files</button></p>
+                    </div>
+                    <small>Click a photo to show it beside the form (click it again for none). The red X deletes a photo when you save.</small>
+                    <div id="home-contact-photo-grid" class="photo-grid"></div>
                 </div>
 
                 <div class="form-group">

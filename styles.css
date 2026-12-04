@@ -6,15 +6,17 @@
 }
 
 :root {
-    /* Site palette (blue since 2026-12-04; was green) */
-    --royal-blue: #1f3d8f;   /* headings, buttons, hero title */
-    --soft-blue: #5b7cc4;    /* subtext, accents, badges */
-    --faint-blue: #e3ebf8;   /* tinted panels, active nav link */
+    /* Blues are for the home page (hero, About Me) and the active nav link
+       only. Every other page uses the neutral --primary/--secondary/--accent
+       set below (was green, briefly blue, on 2026-12-04). */
+    --royal-blue: #1f3d8f;
+    --soft-blue: #5b7cc4;
+    --faint-blue: #e3ebf8;
     --faint-blue-dark: #cfdcf2;
-    --primary-color: var(--royal-blue);
-    --secondary-color: var(--soft-blue);
-    --accent-color: var(--soft-blue);
     --dark-color: #1a1a1a;
+    --primary-color: var(--dark-color);   /* page/card/modal titles, labels, buttons */
+    --secondary-color: #444444;           /* button hover */
+    --accent-color: #555555;              /* category badges */
     --light-color: #f4f4f4;
     --text-color: #333;
     --white: #ffffff;

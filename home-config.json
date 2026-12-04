@@ -1,5 +1,7 @@
 {
-  "allProfilePhotos": [],
+  "heroPhotos": [
+    "photos/home-hero.jpg"
+  ],
   "hero": {
     "image": "photos/home-hero.jpg",
     "title": "Adam McAvoy",
@@ -12,6 +14,11 @@
     "specialties": "Backend Development, API Design, Data Pipeline Engineering, Full-Stack Development, CI/CD Automation",
     "technologies": "Java, Python, TypeScript, JavaScript, SQL, React, Flask, Spring Boot, PostgreSQL, Redis, AWS (ECS, S3), Jenkins, GitHub Actions, Git, Linux, Electron"
   },
+  "contactPhotos": [
+    "photos/profile-1.jpg",
+    "photos/profile-2.jpg",
+    "photos/profile-1796371957527-0.jpg"
+  ],
   "contactImage": "photos/profile-2.jpg",
   "contactIntro": ""
 }

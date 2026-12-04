@@ -777,9 +777,17 @@ function deleteTabCover(entry) {
 // value (repo path, or "new:<name>" for a pending upload) lives in data-cover.
 function renderCoverPicker(picker) {
     if (!picker) return;
+    renderPickerTiles(picker, coverLibraryEntries(), picker.dataset.cover || '', ref => {
+        picker.dataset.cover = ref;
+        renderCoverPicker(picker);
+    });
+}
+
+// Shared tile strip used by the tab cover pickers and the home/contact photo
+// pickers: a "None" tile, then one tile per entry; `onPick(ref)` on click.
+function renderPickerTiles(picker, entries, current, onPick) {
     picker.innerHTML = '';
-    const current = picker.dataset.cover || '';
-    [{ ref: '', src: null }, ...coverLibraryEntries()].forEach(entry => {
+    [{ ref: '', src: null }, ...entries].forEach(entry => {
         const tile = document.createElement('div');
         tile.className = 'cover-tile' + (entry.ref === current ? ' selected' : '');
         if (entry.src) {
@@ -790,12 +798,9 @@ function renderCoverPicker(picker) {
             tile.title = entry.isNew ? 'Uploads on save' : entry.ref;
         } else {
             tile.textContent = 'None';
-            tile.title = 'No cover photo';
+            tile.title = 'No photo';
         }
-        tile.onclick = () => {
-            picker.dataset.cover = entry.ref;
-            renderCoverPicker(picker);
-        };
+        tile.onclick = () => onPick(entry.ref);
         picker.appendChild(tile);
     });
 }
@@ -989,8 +994,8 @@ async function saveTabsConfig(coverChanges = null) {
 // photos/<prefix>-<ts>-<n>.<ext>.
 
 class PhotoCollection {
-    constructor({ key, prefix, gridId, dropZoneId, inputId, label }) {
-        Object.assign(this, { key, prefix, gridId, dropZoneId, inputId, label });
+    constructor({ key, prefix, gridId, pickerId, dropZoneId, inputId, label }) {
+        Object.assign(this, { key, prefix, gridId, pickerId, dropZoneId, inputId, label });
         this.existing = [];   // repo paths already in the repo
         this.newFiles = [];   // Files queued for upload (file.repoPath set)
         this.toDelete = [];   // repo paths removed from the collection
@@ -1043,9 +1048,12 @@ class PhotoCollection {
         this.render();
     }
 
+    // Library grid (same tiles as the tab cover library: red X, NEW badge)
+    // plus a picker strip underneath with a "None" tile
     render() {
         const grid = document.getElementById(this.gridId);
-        if (!grid) return;
+        const picker = document.getElementById(this.pickerId);
+        if (!grid || !picker) return;
         grid.innerHTML = '';
         const entries = this.entries();
         if (entries.length === 0) {
@@ -1053,14 +1061,10 @@ class PhotoCollection {
         }
 
         entries.forEach(entry => {
-            const isSelected = entry.ref === this.selected;
             const item = document.createElement('div');
-            item.className = 'photo-item' + (isSelected ? ' cover' : '');
-            item.title = (entry.isNew ? `${entry.ref} (uploads on save)` : entry.ref) + (isSelected ? ' — click to use none' : ' — click to use');
-            item.onclick = () => {
-                this.selected = isSelected ? '' : entry.ref;
-                this.render();
-            };
+            item.className = 'photo-item';
+            item.style.cursor = 'default';
+            item.title = entry.isNew ? `${entry.ref} (uploads on save)` : entry.ref;
 
             const img = document.createElement('img');
             img.src = entry.src;
@@ -1075,24 +1079,29 @@ class PhotoCollection {
             deleteBtn.onclick = e => { e.stopPropagation(); this.remove(entry); };
             item.appendChild(deleteBtn);
 
-            if (isSelected || entry.isNew) {
+            if (entry.isNew) {
                 const badge = document.createElement('div');
                 badge.className = 'cover-badge';
-                badge.textContent = isSelected ? (entry.isNew ? '✓ SELECTED (new)' : '✓ SELECTED') : 'NEW';
+                badge.textContent = 'NEW';
                 item.appendChild(badge);
             }
             grid.appendChild(item);
+        });
+
+        renderPickerTiles(picker, entries, this.selected, ref => {
+            this.selected = ref;
+            this.render();
         });
     }
 }
 
 const heroPhotos = new PhotoCollection({
     key: 'heroPhotos', prefix: 'hero', label: 'hero',
-    gridId: 'home-hero-photo-grid', dropZoneId: 'home-hero-drop-zone', inputId: 'home-hero-files'
+    gridId: 'home-hero-photo-grid', pickerId: 'home-hero-picker', dropZoneId: 'home-hero-drop-zone', inputId: 'home-hero-files'
 });
 const contactPhotos = new PhotoCollection({
     key: 'contactPhotos', prefix: 'profile', label: 'contact',
-    gridId: 'home-contact-photo-grid', dropZoneId: 'home-contact-drop-zone', inputId: 'home-contact-files'
+    gridId: 'home-contact-photo-grid', pickerId: 'home-contact-picker', dropZoneId: 'home-contact-drop-zone', inputId: 'home-contact-files'
 });
 
 // Load home page configuration

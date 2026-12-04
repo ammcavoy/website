@@ -906,13 +906,19 @@
             <form id="home-form">
                 <h3>Hero Banner</h3>
                 <div class="form-group">
-                    <label for="home-hero-files">Hero Photos</label>
+                    <label for="home-hero-files">Hero Photo Library</label>
                     <div id="home-hero-drop-zone" class="photo-drop-zone">
                         <input type="file" id="home-hero-files" accept="image/*" multiple style="display: none;">
                         <p>Drag photos here or <button type="button" class="browse-btn" onclick="document.getElementById('home-hero-files').click()">Browse Files</button></p>
                     </div>
-                    <small>Click a photo to show it on the right of the banner (click it again for none). A wide landscape shot with sky at the top blends best. The red X deletes a photo when you save.</small>
+                    <small>Uploads are added to the library and kept until you delete them with the red X (removed when you save). A wide landscape shot with sky at the top blends best.</small>
                     <div id="home-hero-photo-grid" class="photo-grid"></div>
+                </div>
+
+                <div class="form-group">
+                    <label>Photo for the Banner <small>(optional)</small></label>
+                    <div class="cover-picker" id="home-hero-picker"></div>
+                    <small>Shown on the right of the banner, fading into the background.</small>
                 </div>
 
                 <div class="form-group">
@@ -970,13 +976,18 @@
                 <h3>Contact Page Content</h3>
 
                 <div class="form-group">
-                    <label for="home-contact-files">Photo Beside the Form <small>(optional)</small></label>
+                    <label for="home-contact-files">Contact Photo Library</label>
                     <div id="home-contact-drop-zone" class="photo-drop-zone">
                         <input type="file" id="home-contact-files" accept="image/*" multiple style="display: none;">
                         <p>Drag photos here or <button type="button" class="browse-btn" onclick="document.getElementById('home-contact-files').click()">Browse Files</button></p>
                     </div>
-                    <small>Click a photo to show it beside the form (click it again for none). The red X deletes a photo when you save.</small>
+                    <small>Uploads are added to the library and kept until you delete them with the red X (removed when you save).</small>
                     <div id="home-contact-photo-grid" class="photo-grid"></div>
+                </div>
+
+                <div class="form-group">
+                    <label>Photo Beside the Form <small>(optional)</small></label>
+                    <div class="cover-picker" id="home-contact-picker"></div>
                 </div>
 
                 <div class="form-group">

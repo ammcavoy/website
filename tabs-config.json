@@ -5,7 +5,7 @@
       "label": "Adventures",
       "dataFile": "adventures/adventures.json",
       "enabled": true,
-      "headerText": "Explore my outdoor adventures across Colorado and beyond. From challenging summit hikes to peaceful backcountry camping, each adventure tells a story of exploration and adventure in the outdoors.\n\nAlso if you are seeing this, these are very incomplete and rough drafts. They will be updated soon.",
+      "headerText": "Explore my outdoor adventures across Colorado and beyond. From challenging summit hikes to peaceful backcountry camping, each adventure tells a story of exploration and adventure in the outdoors.\n\nAlso if you are seeing this, these are pretty incomplete and rough drafts. Regardless enjoy the content.",
       "subtypes": [
         {
           "id": "day-hikes",
@@ -47,7 +47,8 @@
           "coverPhoto": "adventures/covers/14ers-1796285686614.jpg",
           "dateRange": false
         }
-      ]
+      ],
+      "coverPhoto": "adventures/covers/all-1796371003000.jpg"
     },
     {
       "id": "projects",

@@ -12,7 +12,7 @@
           "label": "Day Hikes",
           "icon": "",
           "description": "You may ask yourself why there is a description for day hikes, I am now asking myself the same thing. These are all hikes that can be done in a single day.",
-          "coverPhoto": "adventures/covers/day-hikes-1796285686614.jpg",
+          "coverPhoto": "adventures/covers/cover-1796407672781-4.jpg",
           "dateRange": false
         },
         {
@@ -28,7 +28,7 @@
           "label": "Skiing",
           "icon": "",
           "description": "People won't tell you that the backcountry is sometimes the worst skiing known to man kind. I also won't tell you that, its always worth it.",
-          "coverPhoto": "adventures/covers/skiing-1796406223080.jpg",
+          "coverPhoto": "adventures/covers/cover-1796407498332-2.jpg",
           "dateRange": false
         },
         {
@@ -51,13 +51,17 @@
       "coverPhoto": "adventures/covers/all-1796371003000.jpg",
       "coverPhotos": [
         "adventures/covers/all-1796371003000.jpg",
-        "adventures/covers/day-hikes-1796285686614.jpg",
         "adventures/covers/backpacking-1796285686614.jpg",
         "adventures/covers/skiing-1796285686614.jpg",
         "adventures/covers/skiing-1796406223080.jpg",
         "adventures/covers/hut-trips-1796285686614.jpg",
         "adventures/covers/14ers-1796285686614.jpg",
-        "adventures/covers/14ers-1796406223080.jpg"
+        "adventures/covers/14ers-1796406223080.jpg",
+        "adventures/covers/cover-1796407498332-0.jpg",
+        "adventures/covers/cover-1796407498332-1.jpg",
+        "adventures/covers/cover-1796407498332-2.jpg",
+        "adventures/covers/cover-1796407672781-3.jpg",
+        "adventures/covers/cover-1796407672781-4.jpg"
       ]
     },
     {

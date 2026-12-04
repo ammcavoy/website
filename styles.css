@@ -6,18 +6,18 @@
 }
 
 :root {
-    --primary-color: #2c5f4f;
-    --secondary-color: #4a7c6b;
-    --accent-color: #8ba888;
+    /* Site palette (blue since 2026-12-04; was green) */
+    --royal-blue: #1f3d8f;   /* headings, buttons, hero title */
+    --soft-blue: #5b7cc4;    /* subtext, accents, badges */
+    --faint-blue: #e3ebf8;   /* tinted panels, active nav link */
+    --faint-blue-dark: #cfdcf2;
+    --primary-color: var(--royal-blue);
+    --secondary-color: var(--soft-blue);
+    --accent-color: var(--soft-blue);
     --dark-color: #1a1a1a;
     --light-color: #f4f4f4;
     --text-color: #333;
     --white: #ffffff;
-    /* Home page / nav palette (2026-12-04) */
-    --royal-blue: #1f3d8f;   /* titles, nav text */
-    --soft-blue: #5b7cc4;    /* subtext, accents */
-    --faint-blue: #e3ebf8;   /* nav background, tinted panels */
-    --faint-blue-dark: #cfdcf2;
 }
 
 body {
@@ -34,13 +34,13 @@ body {
 
 /* Navigation */
 .navbar {
-    background-color: var(--faint-blue);
-    color: var(--royal-blue);
+    background-color: var(--dark-color);
+    color: var(--white);
     padding: 1rem 0;
     position: sticky;
     top: 0;
     z-index: 100;
-    box-shadow: 0 2px 6px rgba(31, 61, 143, 0.12);
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
 }
 
 .navbar .container {
@@ -67,19 +67,18 @@ body {
 }
 
 .nav-menu a {
-    color: var(--royal-blue);
+    color: var(--white);
     text-decoration: none;
     transition: color 0.3s ease;
 }
 
 .nav-menu a:hover {
-    color: var(--soft-blue);
+    color: var(--faint-blue-dark);
 }
 
 .nav-menu a.active {
-    color: var(--royal-blue);
+    color: var(--faint-blue);
     font-weight: 600;
-    border-bottom: 2px solid var(--soft-blue);
 }
 
 /* Top-nav dropdown for tabs with subtypes (replaces the old subtype bar) */
@@ -107,9 +106,9 @@ body {
     margin: 0;
     padding: 0.5rem 0;
     list-style: none;
-    background-color: var(--faint-blue);
+    background-color: var(--dark-color);
     border-radius: 0 0 6px 6px;
-    box-shadow: 0 8px 16px rgba(31, 61, 143, 0.18);
+    box-shadow: 0 8px 16px rgba(0,0,0,0.3);
     z-index: 200;
 }
 
@@ -137,20 +136,18 @@ body {
 .nav-dropdown a {
     display: block;
     padding: 0.55rem 1.25rem;
-    color: var(--royal-blue);
+    color: rgba(255, 255, 255, 0.85);
     font-weight: normal;
-    border-bottom: none;
 }
 
 .nav-dropdown a:hover {
-    background-color: rgba(31, 61, 143, 0.08);
-    color: var(--royal-blue);
+    background-color: rgba(255, 255, 255, 0.08);
+    color: var(--white);
 }
 
 .nav-dropdown a.active {
-    color: var(--soft-blue);
+    color: var(--faint-blue);
     font-weight: 600;
-    border-bottom: none;
 }
 
 /* Home hero: text on the left, photo on the right. The photo's left and
@@ -1130,7 +1127,7 @@ footer {
 
 .photo-item.selected {
     border-color: var(--primary-color);
-    box-shadow: 0 0 0 3px rgba(44, 95, 79, 0.3);
+    box-shadow: 0 0 0 3px rgba(31, 61, 143, 0.3);
 }
 
 .photo-item img {

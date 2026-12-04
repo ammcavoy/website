@@ -513,7 +513,7 @@ function displayTabsList() {
         item.innerHTML = `
             <div class="tab-item-header">
                 <div>
-                    <div class="tab-item-title">${tab.label} <small style="color: #999;">(${tab.id})</small></div>
+                    <div class="tab-item-title">${tab.label}${tab.coverPhoto ? ' 📷' : ''} <small style="color: #999;">(${tab.id})</small></div>
                     <small style="color: ${tab.enabled ? 'green' : 'red'};">${tab.enabled ? 'Enabled' : 'Disabled'}</small>
                 </div>
                 <div class="tab-item-actions">
@@ -540,6 +540,7 @@ function editTab(index) {
     document.getElementById('tab-label').value = tab.label;
     document.getElementById('tab-header-text').value = tab.headerText || '';
     document.getElementById('tab-enabled').checked = tab.enabled;
+    setTabCoverUI(tab.coverPhoto || '');
 
     // Clear and populate subtypes
     const container = document.getElementById('subtypes-container');
@@ -649,6 +650,42 @@ function cancelTabEdit() {
     document.getElementById('editing-tab-id').value = '';
     document.getElementById('tab-header-text').value = '';
     document.getElementById('subtypes-container').innerHTML = '';
+    setTabCoverUI('');
+}
+
+// Tab-level ("All" view) cover photo controls
+function setTabCoverUI(existingPath) {
+    const group = document.getElementById('tab-cover-group');
+    group.dataset.existingCover = existingPath;
+    group.dataset.removeCover = 'false';
+    document.getElementById('tab-cover-file').value = '';
+    const thumb = document.getElementById('tab-cover-thumb');
+    if (existingPath) { thumb.src = existingPath; thumb.style.display = ''; } else { thumb.removeAttribute('src'); thumb.style.display = 'none'; }
+    document.getElementById('tab-cover-status').textContent = existingPath ? 'Cover photo set' : 'No cover photo';
+    document.getElementById('tab-cover-remove').style.display = existingPath ? '' : 'none';
+}
+
+function previewTabCover(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const group = document.getElementById('tab-cover-group');
+    group.dataset.removeCover = 'false';
+    const thumb = document.getElementById('tab-cover-thumb');
+    thumb.src = URL.createObjectURL(file);
+    thumb.style.display = '';
+    document.getElementById('tab-cover-status').textContent = `${file.name} (new, uploads on save)`;
+    document.getElementById('tab-cover-remove').style.display = '';
+}
+
+function removeTabCover() {
+    const group = document.getElementById('tab-cover-group');
+    group.dataset.removeCover = 'true';
+    document.getElementById('tab-cover-file').value = '';
+    const thumb = document.getElementById('tab-cover-thumb');
+    thumb.removeAttribute('src');
+    thumb.style.display = 'none';
+    document.getElementById('tab-cover-status').textContent = group.dataset.existingCover ? 'Cover photo will be removed on save' : 'No cover photo';
+    document.getElementById('tab-cover-remove').style.display = 'none';
 }
 
 // Handle tab form submission
@@ -709,6 +746,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Keep keys the form doesn't edit (dataKey, coverPhoto, ...) when editing
             const existingTab = editingTabIndex >= 0 ? tabsConfig.tabs[editingTabIndex] : {};
+            const coverGroup = document.getElementById('tab-cover-group');
+            const tabCoverFile = document.getElementById('tab-cover-file').files[0] || null;
+            const tabExistingCover = coverGroup.dataset.existingCover || '';
+            const tabRemoveCover = coverGroup.dataset.removeCover === 'true';
+
             const tab = {
                 ...existingTab,
                 id: tabId,
@@ -716,8 +758,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 dataFile: existingTab.dataFile || `${tabId}/${tabId}.json`,
                 enabled: tabEnabled,
                 headerText: tabHeaderText,
+                coverPhoto: tabRemoveCover ? '' : tabExistingCover,
                 subtypes: subtypes
             };
+            if (tabCoverFile || (tabRemoveCover && tabExistingCover)) {
+                // Same job shape as subtype covers; the file is named "all-<ts>"
+                coverJobs.push({ subtype: tab, fileId: 'all', file: tabCoverFile, oldPath: tabExistingCover, remove: tabRemoveCover && !tabCoverFile });
+            }
 
             try {
                 if (editingTabIndex >= 0) {
@@ -765,7 +812,7 @@ async function saveTabsConfig(coverJobs = [], tabId = '') {
             if (job.file) {
                 showProgress(`Uploading cover photo for ${job.subtype.label}...`, 10 + (i / coverJobs.length) * 40);
                 const prepared = await prepareImageForUpload(job.file);
-                const path = `${coverDir}${job.subtype.id}-${stamp}.${prepared.ext}`;
+                const path = `${coverDir}${job.fileId || job.subtype.id}-${stamp}.${prepared.ext}`;
                 const sha = await uploadFileBlob(job.file, prepared);
                 treeItems.push({ path: path, sha: sha, mode: '100644', type: 'blob' });
                 job.subtype.coverPhoto = path;

@@ -76,51 +76,72 @@ body {
     font-weight: 600;
 }
 
-/* Subtype Navigation */
-.subtype-nav {
-    background-color: var(--primary-color);
-    padding: 0.75rem 0;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
-    position: sticky;
-    top: 57px; /* Height of main navbar */
-    z-index: 99;
+/* Top-nav dropdown for tabs with subtypes (replaces the old subtype bar) */
+.nav-item {
+    position: relative;
 }
 
-.subtype-nav .container {
-    max-width: 100%;
-    padding: 0 2rem;
+.nav-item.has-dropdown > a::after {
+    content: '';
+    display: inline-block;
+    margin-left: 0.4rem;
+    border: 0.3rem solid transparent;
+    border-top-color: currentColor;
+    border-bottom: 0;
+    vertical-align: 0.15em;
 }
 
-.subtype-list {
-    display: flex;
-    list-style: none;
-    gap: 1.5rem;
-    overflow-x: auto;
-    padding: 0;
+.nav-dropdown {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: 190px;
     margin: 0;
+    padding: 0.5rem 0;
+    list-style: none;
+    background-color: var(--dark-color);
+    border-radius: 0 0 6px 6px;
+    box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+    z-index: 200;
 }
 
-.subtype-list li {
+/* Invisible bridge across the navbar's bottom padding, so the menu does not
+   close while the pointer travels from the link down to the menu */
+.nav-dropdown::before {
+    content: '';
+    position: absolute;
+    top: -1rem;
+    left: 0;
+    right: 0;
+    height: 1rem;
+}
+
+.nav-item:hover .nav-dropdown,
+.nav-item.open .nav-dropdown,
+.nav-item:focus-within .nav-dropdown {
+    display: block;
+}
+
+.nav-dropdown li {
     white-space: nowrap;
 }
 
-.subtype-list a {
-    color: rgba(255, 255, 255, 0.8);
-    text-decoration: none;
-    padding: 0.5rem 1rem;
-    border-radius: 4px;
-    transition: all 0.3s ease;
-    display: inline-block;
+.nav-dropdown a {
+    display: block;
+    padding: 0.55rem 1.25rem;
+    color: rgba(255, 255, 255, 0.85);
+    font-weight: normal;
 }
 
-.subtype-list a:hover {
-    background-color: rgba(255, 255, 255, 0.1);
+.nav-dropdown a:hover {
+    background-color: rgba(255, 255, 255, 0.08);
     color: var(--white);
 }
 
-.subtype-list a.active {
-    background-color: var(--white);
-    color: var(--primary-color);
+.nav-dropdown a.active {
+    color: var(--accent-color);
     font-weight: 600;
 }
 
@@ -245,6 +266,10 @@ body {
     background-color: var(--light-color);
 }
 
+.adventures .container {
+    max-width: 1500px;
+}
+
 .adventures h2 {
     font-size: 2.5rem;
     margin-bottom: 1rem;
@@ -309,8 +334,8 @@ body {
 .content-grid,
 .adventures-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 2rem;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
     margin-top: 2rem;
 }
 
@@ -333,19 +358,19 @@ body {
 
 .adventure-cover-photo {
     width: 100%;
-    height: 500px;
+    height: 340px;
     object-fit: cover;
 }
 
 .adventure-map,
 .adventure-map-preview {
     width: 100%;
-    height: 500px;
+    height: 340px;
 }
 
 .adventure-placeholder {
     width: 100%;
-    height: 500px;
+    height: 340px;
     background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
     display: flex;
     align-items: center;
@@ -962,6 +987,13 @@ footer {
 }
 
 /* Responsive Design */
+@media (max-width: 1100px) {
+    .content-grid,
+    .adventures-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
 @media (max-width: 768px) {
     .nav-menu {
         gap: 1rem;
@@ -992,6 +1024,7 @@ footer {
         gap: 2rem;
     }
 
+    .content-grid,
     .adventures-grid {
         grid-template-columns: 1fr;
     }

@@ -554,14 +554,16 @@
             color: #555;
         }
 
-        .subtype-field .subtype-cover {
+        .subtype-field .subtype-cover,
+        #tab-cover-group .subtype-cover {
             display: flex;
             align-items: center;
             gap: 0.75rem;
             flex-wrap: wrap;
         }
 
-        .subtype-field .subtype-cover-thumb {
+        .subtype-field .subtype-cover-thumb,
+        #tab-cover-group .subtype-cover-thumb {
             width: 96px;
             height: 64px;
             object-fit: cover;
@@ -570,7 +572,8 @@
             background: #eee;
         }
 
-        .subtype-field .subtype-cover-remove {
+        .subtype-field .subtype-cover-remove,
+        #tab-cover-group .subtype-cover-remove {
             background: none;
             border: 1px solid #dc3545;
             color: #dc3545;
@@ -745,6 +748,17 @@
                             <label for="tab-header-text">Header Text <small>(optional)</small></label>
                             <textarea id="tab-header-text" placeholder="Introductory text that appears at the top of the tab page" rows="3"></textarea>
                             <small>This text will appear below the navigation on the tab's page</small>
+                        </div>
+
+                        <div class="form-group" id="tab-cover-group" data-existing-cover="" data-remove-cover="false">
+                            <label>Cover Photo for the "All" view <small>(optional)</small></label>
+                            <div class="subtype-cover">
+                                <img class="subtype-cover-thumb" id="tab-cover-thumb" src="" alt="" style="display: none;">
+                                <span class="subtype-cover-status" id="tab-cover-status">No cover photo</span>
+                                <input type="file" accept="image/*" id="tab-cover-file" style="width: auto;" onchange="previewTabCover(this)">
+                                <button type="button" class="subtype-cover-remove" id="tab-cover-remove" onclick="removeTabCover()" style="display: none;">Remove cover</button>
+                            </div>
+                            <small>Shown beside the header text when no subtype is selected. Subtype covers are set per subtype below.</small>
                         </div>
 
                         <div class="form-group">

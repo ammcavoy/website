@@ -50,13 +50,8 @@ async function initNavigation() {
     // Find current tab
     currentTab = config.tabs.find(tab => tab.id === page);
 
-    // Render navigation
+    // Render navigation (tabs with subtypes get a hover dropdown)
     renderNavigation(config, page);
-
-    // If on a tab page with subtypes, render subtype navigation
-    if (currentTab && currentTab.subtypes && currentTab.subtypes.length > 0) {
-        renderSubtypeNavigation(currentTab, currentSubtype);
-    }
 
     // Load header text if on a tab page
     if (currentTab && currentTab.headerText) {
@@ -106,7 +101,57 @@ function renderNavigation(config, currentPage) {
         }
 
         li.appendChild(a);
+
+        // Subtypes: hover dropdown with "All" + one entry per subtype
+        if (tab.subtypes && tab.subtypes.length > 0) {
+            li.className = 'nav-item has-dropdown';
+            a.setAttribute('aria-haspopup', 'true');
+            a.setAttribute('aria-expanded', 'false');
+
+            const menu = document.createElement('ul');
+            menu.className = 'nav-dropdown';
+
+            const entries = [{ id: '', label: 'All', href: `content.html?tab=${tab.id}` }]
+                .concat(tab.subtypes.map(st => ({ id: st.id, label: `${st.icon || ''} ${st.label}`.trim(), href: `content.html?tab=${tab.id}&subtype=${st.id}` })));
+
+            entries.forEach(entry => {
+                const item = document.createElement('li');
+                const link = document.createElement('a');
+                link.href = entry.href;
+                link.textContent = entry.label;
+                if (currentPage === tab.id && (currentSubtype || '') === entry.id) {
+                    link.classList.add('active');
+                }
+                item.appendChild(link);
+                menu.appendChild(item);
+            });
+
+            li.appendChild(menu);
+
+            // Touch devices have no hover: the first tap opens the menu, the
+            // second (or a tap on an entry) follows the link.
+            a.addEventListener('click', (e) => {
+                if (!window.matchMedia('(hover: none)').matches) return;
+                if (!li.classList.contains('open')) {
+                    e.preventDefault();
+                    document.querySelectorAll('.nav-item.open').forEach(o => o.classList.remove('open'));
+                    li.classList.add('open');
+                    a.setAttribute('aria-expanded', 'true');
+                }
+            });
+        }
+
         navMenu.appendChild(li);
+    });
+
+    // Tap outside closes any open dropdown
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.nav-item.open')) {
+            document.querySelectorAll('.nav-item.open').forEach(o => {
+                o.classList.remove('open');
+                o.querySelector('a').setAttribute('aria-expanded', 'false');
+            });
+        }
     });
 
     // Add Contact link
@@ -119,61 +164,6 @@ function renderNavigation(config, currentPage) {
     }
     contactLi.appendChild(contactLink);
     navMenu.appendChild(contactLi);
-}
-
-// Render subtype navigation (appears below main nav)
-function renderSubtypeNavigation(tab, activeSubtype) {
-    // Check if subtype nav already exists
-    let subtypeNav = document.getElementById('subtype-navigation');
-
-    if (!subtypeNav) {
-        // Create subtype navigation container
-        subtypeNav = document.createElement('div');
-        subtypeNav.id = 'subtype-navigation';
-        subtypeNav.className = 'subtype-nav';
-
-        // Insert after navbar
-        const navbar = document.querySelector('.navbar');
-        navbar.parentNode.insertBefore(subtypeNav, navbar.nextSibling);
-    }
-
-    // Clear and populate
-    subtypeNav.innerHTML = '';
-
-    const container = document.createElement('div');
-    container.className = 'container';
-
-    const subtypeList = document.createElement('ul');
-    subtypeList.className = 'subtype-list';
-
-    // Add "All" option
-    const allLi = document.createElement('li');
-    const allLink = document.createElement('a');
-    allLink.href = `content.html?tab=${tab.id}`;
-    allLink.textContent = 'All';
-    if (!activeSubtype) {
-        allLink.classList.add('active');
-    }
-    allLi.appendChild(allLink);
-    subtypeList.appendChild(allLi);
-
-    // Add subtype links
-    tab.subtypes.forEach(subtype => {
-        const li = document.createElement('li');
-        const a = document.createElement('a');
-        a.href = `content.html?tab=${tab.id}&subtype=${subtype.id}`;
-        a.innerHTML = `${subtype.icon || ''} ${subtype.label}`;
-
-        if (activeSubtype === subtype.id) {
-            a.classList.add('active');
-        }
-
-        li.appendChild(a);
-        subtypeList.appendChild(li);
-    });
-
-    container.appendChild(subtypeList);
-    subtypeNav.appendChild(container);
 }
 
 // Export current filter state for use by page scripts

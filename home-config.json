@@ -1,11 +1,9 @@
 {
-  "heroPhotos": [
-    "photos/home-hero.jpg"
-  ],
+  "allProfilePhotos": [],
   "hero": {
     "image": "photos/home-hero.jpg",
     "title": "Adam McAvoy",
-    "text": "I am a full stack software engineer based in Denver CO.\nI'm passionate about coding, but this is my place to share outdoor adventures."
+    "text": "I am a full stack software engineer based in Denver CO.\nThis is my place to share outdoor adventures."
   },
   "about": "I'm a Software Engineer based in Denver, Colorado, where I've found the perfect balance between my passion for technology and love for the outdoors. With 3.5 years of professional experience building enterprise applications and data pipelines, I'm currently exploring personal projects and working as a Software Engineer at Alarm.com where I can continue to grow as an engineer. This website is my space to share my outdoor adventures. I hope you enjoy the content and please feel free to reach out with any interest or questions!",
   "professionalBackground": {
@@ -14,11 +12,6 @@
     "specialties": "Backend Development, API Design, Data Pipeline Engineering, Full-Stack Development, CI/CD Automation",
     "technologies": "Java, Python, TypeScript, JavaScript, SQL, React, Flask, Spring Boot, PostgreSQL, Redis, AWS (ECS, S3), Jenkins, GitHub Actions, Git, Linux, Electron"
   },
-  "contactPhotos": [
-    "photos/profile-1.jpg",
-    "photos/profile-2.jpg",
-    "photos/profile-1796371957527-0.jpg"
-  ],
   "contactImage": "photos/profile-2.jpg",
   "contactIntro": ""
 }

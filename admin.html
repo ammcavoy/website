@@ -635,33 +635,50 @@
             color: #555;
         }
 
-        .subtype-field .subtype-cover,
-        #tab-cover-group .subtype-cover {
+        .subtype-field .subtype-cover-label {
+            margin-top: 0.75rem;
+            font-size: 0.9rem;
+            color: #555;
+        }
+
+        /* Cover photo picker: a "None" tile plus one tile per library photo */
+        .cover-picker {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+
+        .cover-tile {
+            width: 84px;
+            height: 56px;
+            border-radius: 4px;
+            border: 3px solid transparent;
+            background: #eee;
+            overflow: hidden;
+            cursor: pointer;
             display: flex;
             align-items: center;
-            gap: 0.75rem;
-            flex-wrap: wrap;
+            justify-content: center;
+            font-size: 0.8rem;
+            color: #666;
+            transition: border-color 0.2s ease;
         }
 
-        .subtype-field .subtype-cover-thumb,
-        #tab-cover-group .subtype-cover-thumb {
-            width: 96px;
-            height: 64px;
+        .cover-tile img {
+            width: 100%;
+            height: 100%;
             object-fit: cover;
-            border-radius: 4px;
-            border: 1px solid #ccc;
-            background: #eee;
+            display: block;
         }
 
-        .subtype-field .subtype-cover-remove,
-        #tab-cover-group .subtype-cover-remove {
-            background: none;
-            border: 1px solid #dc3545;
-            color: #dc3545;
-            border-radius: 4px;
-            padding: 0.25rem 0.6rem;
-            cursor: pointer;
-            font-size: 0.85rem;
+        .cover-tile:hover {
+            border-color: #bbb;
+        }
+
+        .cover-tile.selected {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 1px var(--primary-color);
         }
 
         .remove-subtype-btn {
@@ -843,15 +860,20 @@
                             <small>This text will appear below the navigation on the tab's page</small>
                         </div>
 
-                        <div class="form-group" id="tab-cover-group" data-existing-cover="" data-remove-cover="false">
-                            <label>Cover Photo for the "All" view <small>(optional)</small></label>
-                            <div class="subtype-cover">
-                                <img class="subtype-cover-thumb" id="tab-cover-thumb" src="" alt="" style="display: none;">
-                                <span class="subtype-cover-status" id="tab-cover-status">No cover photo</span>
-                                <input type="file" accept="image/*" id="tab-cover-file" style="width: auto;" onchange="previewTabCover(this)">
-                                <button type="button" class="subtype-cover-remove" id="tab-cover-remove" onclick="removeTabCover()" style="display: none;">Remove cover</button>
+                        <div class="form-group" id="tab-cover-group">
+                            <label>Cover Photo Library <small>(optional)</small></label>
+                            <div id="tab-cover-drop-zone" class="photo-drop-zone">
+                                <input type="file" id="tab-cover-files" accept="image/*" multiple style="display: none;">
+                                <p>Drag cover photos here or <button type="button" class="browse-btn" onclick="document.getElementById('tab-cover-files').click()">Browse Files</button></p>
                             </div>
-                            <small>Shown beside the header text when no subtype is selected. Subtype covers are set per subtype below.</small>
+                            <small>Uploads are added to this tab's library and kept until you delete them with the red X. Pick one for the "All" view below and one per subtype.</small>
+                            <div id="tab-cover-library" class="photo-grid"></div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Cover Photo for the "All" view <small>(optional)</small></label>
+                            <div class="cover-picker" id="tab-cover-picker" data-cover=""></div>
+                            <small>Shown beside the header text when no subtype is selected.</small>
                         </div>
 
                         <div class="form-group">

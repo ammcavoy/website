@@ -48,7 +48,17 @@
           "dateRange": false
         }
       ],
-      "coverPhoto": "adventures/covers/all-1796371003000.jpg"
+      "coverPhoto": "adventures/covers/all-1796371003000.jpg",
+      "coverPhotos": [
+        "adventures/covers/all-1796371003000.jpg",
+        "adventures/covers/day-hikes-1796285686614.jpg",
+        "adventures/covers/backpacking-1796285686614.jpg",
+        "adventures/covers/skiing-1796285686614.jpg",
+        "adventures/covers/skiing-1796406223080.jpg",
+        "adventures/covers/hut-trips-1796285686614.jpg",
+        "adventures/covers/14ers-1796285686614.jpg",
+        "adventures/covers/14ers-1796406223080.jpg"
+      ]
     },
     {
       "id": "projects",

@@ -17,6 +17,12 @@ const FINE_GRAINED_TOKEN_PREFIX = 'github_pat_';
 let tabsConfig = null;
 let editingTabIndex = -1;
 
+// Tab editor cover photo library (tab.coverPhotos, files under <tab>/covers/)
+let tabCoverLibrary = [];    // existing repo paths
+let newTabCovers = [];       // File objects queued for upload (file.coverName set)
+let tabCoversToDelete = [];  // existing repo paths removed from the library
+const NEW_COVER_PREFIX = 'new:';
+
 // Home page management variables
 let homeConfig = null;
 let homePhotos = [];
@@ -586,9 +592,9 @@ function editTab(index) {
     document.getElementById('tab-label').value = tab.label;
     document.getElementById('tab-header-text').value = tab.headerText || '';
     document.getElementById('tab-enabled').checked = tab.enabled;
-    setTabCoverUI(tab.coverPhoto || '');
+    initTabCoverLibrary(tab);
 
-    // Clear and populate subtypes
+    // Clear and populate subtypes (each row's cover picker reads the library)
     const container = document.getElementById('subtypes-container');
     container.innerHTML = '';
 
@@ -628,8 +634,6 @@ function addSubtypeField(subtype = null) {
     field.className = 'subtype-field';
     const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
     const cover = subtype?.coverPhoto || '';
-    field.dataset.existingCover = cover;
-    field.dataset.removeCover = 'false';
     field.innerHTML = `
         <div class="subtype-row">
             <input type="text" class="subtype-icon" placeholder="Icon" value="${esc(subtype?.icon)}" data-field="icon">
@@ -642,48 +646,18 @@ function addSubtypeField(subtype = null) {
             <label style="display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; font-weight: normal; color: inherit;">
                 <input type="checkbox" data-field="dateRange" ${subtype?.dateRange ? 'checked' : ''}> Items use a start/end date range
             </label>
-            <div class="subtype-cover">
-                <img class="subtype-cover-thumb" src="${esc(cover)}" alt="" style="${cover ? '' : 'display: none;'}">
-                <span class="subtype-cover-status">${cover ? 'Cover photo set' : 'No cover photo'}</span>
-                <input type="file" accept="image/*" data-field="coverFile" style="width: auto;" onchange="previewSubtypeCover(this)">
-                <button type="button" class="subtype-cover-remove" onclick="removeSubtypeCover(this)" style="${cover ? '' : 'display: none;'}">Remove cover</button>
-            </div>
         </div>
+        <div class="subtype-cover-label">Cover photo <small>(pick from the library above)</small></div>
+        <div class="cover-picker" data-cover="${esc(cover)}"></div>
     `;
 
     container.appendChild(field);
+    renderCoverPicker(field.querySelector('.cover-picker'));
 }
 
-// A new cover file was chosen for a subtype row: preview it
-function previewSubtypeCover(input) {
-    const field = input.closest('.subtype-field');
-    const file = input.files && input.files[0];
-    const thumb = field.querySelector('.subtype-cover-thumb');
-    const status = field.querySelector('.subtype-cover-status');
-    const removeBtn = field.querySelector('.subtype-cover-remove');
-    if (!file) return;
-    field.dataset.removeCover = 'false';
-    thumb.src = URL.createObjectURL(file);
-    thumb.style.display = '';
-    status.textContent = `${file.name} (new, uploads on save)`;
-    removeBtn.style.display = '';
-}
-
-// Remove a subtype's cover (the file is deleted from the repo on save)
-function removeSubtypeCover(button) {
-    const field = button.closest('.subtype-field');
-    field.dataset.removeCover = 'true';
-    field.querySelector('[data-field="coverFile"]').value = '';
-    const thumb = field.querySelector('.subtype-cover-thumb');
-    thumb.removeAttribute('src');
-    thumb.style.display = 'none';
-    field.querySelector('.subtype-cover-status').textContent = field.dataset.existingCover ? 'Cover photo will be removed on save' : 'No cover photo';
-    button.style.display = 'none';
-}
-
-// Remove a subtype field
+// Remove a subtype field (the whole block, not just the first row)
 function removeSubtypeField(button) {
-    button.parentElement.remove();
+    button.closest('.subtype-field').remove();
 }
 
 // Reset the tab form to create mode
@@ -695,7 +669,7 @@ function resetTabForm() {
     document.getElementById('editing-tab-id').value = '';
     document.getElementById('tab-header-text').value = '';
     document.getElementById('subtypes-container').innerHTML = '';
-    setTabCoverUI('');
+    initTabCoverLibrary(null);
 }
 
 // Cancel / back: reset the form and return to the tab list
@@ -704,40 +678,158 @@ function cancelTabEdit() {
     showTabsOverview();
 }
 
-// Tab-level ("All" view) cover photo controls
-function setTabCoverUI(existingPath) {
-    const group = document.getElementById('tab-cover-group');
-    group.dataset.existingCover = existingPath;
-    group.dataset.removeCover = 'false';
-    document.getElementById('tab-cover-file').value = '';
-    const thumb = document.getElementById('tab-cover-thumb');
-    if (existingPath) { thumb.src = existingPath; thumb.style.display = ''; } else { thumb.removeAttribute('src'); thumb.style.display = 'none'; }
-    document.getElementById('tab-cover-status').textContent = existingPath ? 'Cover photo set' : 'No cover photo';
-    document.getElementById('tab-cover-remove').style.display = existingPath ? '' : 'none';
+// ---- Tab cover photo library ----
+// Each tab keeps a library of cover photos (tab.coverPhotos, all stored in
+// <tab>/covers/). The "All" view and every subtype pick one from it, the way
+// the home page picks profile photos from its collection. Uploading adds to
+// the library; a file is only deleted when its red X is clicked and the tab
+// is saved. Pending uploads are referenced as "new:<file name>" until saved.
+
+function initTabCoverLibrary(tab) {
+    const selections = tab ? [tab.coverPhoto, ...(tab.subtypes || []).map(st => st.coverPhoto)] : [];
+    // Older configs have no coverPhotos list: seed it from the selected covers
+    tabCoverLibrary = [...new Set([...(tab?.coverPhotos || []), ...selections].filter(Boolean))];
+    newTabCovers.forEach(file => URL.revokeObjectURL(file.previewUrl));
+    newTabCovers = [];
+    tabCoversToDelete = [];
+    const picker = document.getElementById('tab-cover-picker');
+    if (picker) picker.dataset.cover = tab?.coverPhoto || '';
+    renderTabCoverLibrary();
 }
 
-function previewTabCover(input) {
-    const file = input.files && input.files[0];
-    if (!file) return;
-    const group = document.getElementById('tab-cover-group');
-    group.dataset.removeCover = 'false';
-    const thumb = document.getElementById('tab-cover-thumb');
-    thumb.src = URL.createObjectURL(file);
-    thumb.style.display = '';
-    document.getElementById('tab-cover-status').textContent = `${file.name} (new, uploads on save)`;
-    document.getElementById('tab-cover-remove').style.display = '';
+function newCoverRef(file) {
+    return NEW_COVER_PREFIX + file.coverName;
 }
 
-function removeTabCover() {
-    const group = document.getElementById('tab-cover-group');
-    group.dataset.removeCover = 'true';
-    document.getElementById('tab-cover-file').value = '';
-    const thumb = document.getElementById('tab-cover-thumb');
-    thumb.removeAttribute('src');
-    thumb.style.display = 'none';
-    document.getElementById('tab-cover-status').textContent = group.dataset.existingCover ? 'Cover photo will be removed on save' : 'No cover photo';
-    document.getElementById('tab-cover-remove').style.display = 'none';
+// Queue files for upload. The name is fixed now so a selection made before
+// saving still points at the right file afterwards.
+function addNewTabCovers(files) {
+    const stamp = Date.now();
+    files.forEach((file, i) => {
+        file.coverName = `cover-${stamp}-${newTabCovers.length + i}.${uploadExtension(file)}`;
+        file.previewUrl = URL.createObjectURL(file);
+    });
+    newTabCovers.push(...files);
+    renderTabCoverLibrary();
 }
+
+// Existing and pending library entries, in display order
+function coverLibraryEntries() {
+    return [
+        ...tabCoverLibrary.map((path, index) => ({ ref: path, src: path, isNew: false, index })),
+        ...newTabCovers.map((file, index) => ({ ref: newCoverRef(file), src: file.previewUrl, isNew: true, index }))
+    ];
+}
+
+function renderTabCoverLibrary() {
+    const grid = document.getElementById('tab-cover-library');
+    if (!grid) return;
+    grid.innerHTML = '';
+    const entries = coverLibraryEntries();
+    if (entries.length === 0) {
+        grid.innerHTML = '<p style="color: #999; grid-column: 1 / -1;">No cover photos yet. Upload some above.</p>';
+    }
+
+    entries.forEach(entry => {
+        const item = document.createElement('div');
+        item.className = 'photo-item';
+        item.title = entry.isNew ? 'Uploads on save' : entry.ref;
+
+        const img = document.createElement('img');
+        img.src = entry.src;
+        img.alt = '';
+        item.appendChild(img);
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.type = 'button';
+        deleteBtn.className = 'remove-btn';
+        deleteBtn.title = 'Delete from library';
+        deleteBtn.innerHTML = '&times;';
+        deleteBtn.onclick = e => { e.stopPropagation(); deleteTabCover(entry); };
+        item.appendChild(deleteBtn);
+
+        if (entry.isNew) {
+            const badge = document.createElement('div');
+            badge.className = 'cover-badge';
+            badge.textContent = 'NEW';
+            item.appendChild(badge);
+        }
+        grid.appendChild(item);
+    });
+
+    document.querySelectorAll('#tab-form .cover-picker').forEach(renderCoverPicker);
+}
+
+function deleteTabCover(entry) {
+    if (entry.isNew) {
+        URL.revokeObjectURL(newTabCovers[entry.index].previewUrl);
+        newTabCovers.splice(entry.index, 1);
+    } else {
+        if (!confirm('Delete this cover photo from the library? The file is removed from the repo when you save the tab.')) return;
+        tabCoversToDelete.push(entry.ref);
+        tabCoverLibrary.splice(entry.index, 1);
+    }
+    // Whatever pointed at it has no cover now
+    document.querySelectorAll('#tab-form .cover-picker').forEach(picker => {
+        if (picker.dataset.cover === entry.ref) picker.dataset.cover = '';
+    });
+    renderTabCoverLibrary();
+}
+
+// One picker: a "None" tile plus one tile per library photo. The chosen
+// value (repo path, or "new:<name>" for a pending upload) lives in data-cover.
+function renderCoverPicker(picker) {
+    if (!picker) return;
+    picker.innerHTML = '';
+    const current = picker.dataset.cover || '';
+    [{ ref: '', src: null }, ...coverLibraryEntries()].forEach(entry => {
+        const tile = document.createElement('div');
+        tile.className = 'cover-tile' + (entry.ref === current ? ' selected' : '');
+        if (entry.src) {
+            const img = document.createElement('img');
+            img.src = entry.src;
+            img.alt = '';
+            tile.appendChild(img);
+            tile.title = entry.isNew ? 'Uploads on save' : entry.ref;
+        } else {
+            tile.textContent = 'None';
+            tile.title = 'No cover photo';
+        }
+        tile.onclick = () => {
+            picker.dataset.cover = entry.ref;
+            renderCoverPicker(picker);
+        };
+        picker.appendChild(tile);
+    });
+}
+
+// Drop zone + hidden file input that hand image files to `onFiles`
+function setupPhotoDropZone(zoneId, inputId, onFiles) {
+    const dropZone = document.getElementById(zoneId);
+    const input = document.getElementById(inputId);
+    if (!dropZone || !input) return;
+
+    input.addEventListener('change', function() {
+        onFiles(Array.from(this.files));
+        this.value = '';
+    });
+    dropZone.addEventListener('dragenter', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+    dropZone.addEventListener('dragleave', e => { if (e.target === dropZone) dropZone.classList.remove('drag-over'); });
+    dropZone.addEventListener('drop', e => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+        const files = Array.from(e.dataTransfer.files).filter(file => file.type.startsWith('image/'));
+        if (files.length > 0) onFiles(files);
+    });
+    dropZone.addEventListener('click', e => {
+        if (!e.target.classList.contains('browse-btn')) input.click();
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    setupPhotoDropZone('tab-cover-drop-zone', 'tab-cover-files', addNewTabCovers);
+});
 
 // Handle tab form submission
 document.addEventListener('DOMContentLoaded', () => {
@@ -764,16 +856,13 @@ document.addEventListener('DOMContentLoaded', () => {
             // Collect subtypes. Any invalid row aborts the save (a `return`
             // inside forEach would only skip that row and save the rest).
             const subtypes = [];
-            const coverJobs = []; // { subtype, file, oldPath, remove }
             for (const field of document.querySelectorAll('.subtype-field')) {
                 const icon = field.querySelector('[data-field="icon"]').value.trim();
                 const id = field.querySelector('[data-field="id"]').value.trim();
                 const label = field.querySelector('[data-field="label"]').value.trim();
                 const description = field.querySelector('[data-field="description"]').value.trim();
                 const dateRange = field.querySelector('[data-field="dateRange"]').checked;
-                const coverFile = field.querySelector('[data-field="coverFile"]').files[0] || null;
-                const existingCover = field.dataset.existingCover || '';
-                const removeCover = field.dataset.removeCover === 'true';
+                const coverPhoto = field.querySelector('.cover-picker').dataset.cover || '';
 
                 if (!id && !label) continue; // empty row
                 if (!id || !label) {
@@ -788,20 +877,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     alert(`Subtype ID "${id}" is used twice`);
                     return;
                 }
-                const subtype = { id, label, icon, description, coverPhoto: removeCover ? '' : existingCover, dateRange };
-                subtypes.push(subtype);
-                if (coverFile || (removeCover && existingCover)) {
-                    coverJobs.push({ subtype, file: coverFile, oldPath: existingCover, remove: removeCover && !coverFile });
-                }
+                subtypes.push({ id, label, icon, description, coverPhoto, dateRange });
             }
 
-            // Keep keys the form doesn't edit (dataKey, coverPhoto, ...) when editing
+            // Keep keys the form doesn't edit (dataKey, ...) when editing
             const existingTab = editingTabIndex >= 0 ? tabsConfig.tabs[editingTabIndex] : {};
-            const coverGroup = document.getElementById('tab-cover-group');
-            const tabCoverFile = document.getElementById('tab-cover-file').files[0] || null;
-            const tabExistingCover = coverGroup.dataset.existingCover || '';
-            const tabRemoveCover = coverGroup.dataset.removeCover === 'true';
 
+            // Cover selections may still be "new:<name>" refs; saveTabsConfig
+            // resolves them to repo paths once the files are uploaded.
             const tab = {
                 ...existingTab,
                 id: tabId,
@@ -809,13 +892,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 dataFile: existingTab.dataFile || `${tabId}/${tabId}.json`,
                 enabled: tabEnabled,
                 headerText: tabHeaderText,
-                coverPhoto: tabRemoveCover ? '' : tabExistingCover,
+                coverPhoto: document.getElementById('tab-cover-picker').dataset.cover || '',
+                coverPhotos: [...tabCoverLibrary],
                 subtypes: subtypes
             };
-            if (tabCoverFile || (tabRemoveCover && tabExistingCover)) {
-                // Same job shape as subtype covers; the file is named "all-<ts>"
-                coverJobs.push({ subtype: tab, fileId: 'all', file: tabCoverFile, oldPath: tabExistingCover, remove: tabRemoveCover && !tabCoverFile });
-            }
 
             try {
                 if (editingTabIndex >= 0) {
@@ -831,7 +911,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     tabsConfig.tabs.push(tab);
                 }
 
-                await saveTabsConfig(coverJobs, tabId);
+                await saveTabsConfig({ tab, newFiles: newTabCovers, deletePaths: tabCoversToDelete });
                 displayTabsList();
                 cancelTabEdit();
                 alert('Tab saved successfully!');
@@ -842,10 +922,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-// Save tabs config to GitHub
-// coverJobs: subtype cover photos to upload or remove for tab `tabId`
-// ({ subtype, file, oldPath, remove }). Covers live in <tab>/covers/.
-async function saveTabsConfig(coverJobs = [], tabId = '') {
+// Save tabs config to GitHub.
+// coverChanges (tab form saves only): { tab, newFiles, deletePaths }. New
+// library photos are uploaded to <tab>/covers/, photos removed from the
+// library are deleted (only inside that folder), and the tab's cover
+// selections are resolved from "new:<name>" refs to repo paths.
+async function saveTabsConfig(coverChanges = null) {
     if (!githubToken) {
         throw new Error('Please save your GitHub token first');
     }
@@ -855,23 +937,35 @@ async function saveTabsConfig(coverJobs = [], tabId = '') {
 
     try {
         const treeItems = [];
-        const coverDir = `${tabId}/covers/`;
-        const stamp = Date.now();
 
-        for (let i = 0; i < coverJobs.length; i++) {
-            const job = coverJobs[i];
-            if (job.file) {
-                showProgress(`Uploading cover photo for ${job.subtype.label}...`, 10 + (i / coverJobs.length) * 40);
-                const prepared = await prepareImageForUpload(job.file);
-                const path = `${coverDir}${job.fileId || job.subtype.id}-${stamp}.${prepared.ext}`;
-                const sha = await uploadFileBlob(job.file, prepared);
+        if (coverChanges) {
+            const { tab, newFiles, deletePaths } = coverChanges;
+            const coverDir = `${tab.id}/covers/`;
+            const uploaded = {}; // "new:<name>" -> repo path
+
+            for (let i = 0; i < newFiles.length; i++) {
+                const file = newFiles[i];
+                showProgress(`Uploading cover photo ${i + 1}/${newFiles.length}...`, 10 + (i / newFiles.length) * 40);
+                const prepared = await prepareImageForUpload(file);
+                // A small JPEG passes through unchanged, so keep the extension in step
+                const path = coverDir + file.coverName.replace(/\.[a-z0-9]+$/i, `.${prepared.ext}`);
+                const sha = await uploadFileBlob(file, prepared);
                 treeItems.push({ path: path, sha: sha, mode: '100644', type: 'blob' });
-                job.subtype.coverPhoto = path;
+                uploaded[newCoverRef(file)] = path;
             }
-            // Delete the previous file when replaced or removed, but only our own covers
-            if (job.oldPath && job.oldPath !== job.subtype.coverPhoto && job.oldPath.startsWith(coverDir)) {
-                treeItems.push({ path: job.oldPath, sha: null, mode: '100644', type: 'blob' });
-            }
+
+            deletePaths.filter(p => p.startsWith(coverDir)).forEach(path => {
+                treeItems.push({ path: path, sha: null, mode: '100644', type: 'blob' });
+            });
+
+            tab.coverPhotos = [...(tab.coverPhotos || []).filter(p => !deletePaths.includes(p)), ...Object.values(uploaded)];
+            const resolve = ref => {
+                if (!ref || deletePaths.includes(ref)) return '';
+                if (ref.startsWith(NEW_COVER_PREFIX)) return uploaded[ref] || '';
+                return ref;
+            };
+            tab.coverPhoto = resolve(tab.coverPhoto);
+            (tab.subtypes || []).forEach(st => { st.coverPhoto = resolve(st.coverPhoto); });
         }
 
         showProgress('Uploading configuration...', 55);

@@ -11,7 +11,7 @@
           "id": "day-hikes",
           "label": "Day Hikes",
           "icon": "",
-          "description": "Explore my outdoor adventures across Colorado and beyond. From challenging summit hikes to peaceful backcountry camping, each adventure tells a story of exploration and adventure in the outdoors.\n\nAlso if you are seeing this, these are very incomplete and rough drafts. They will be updated soon.",
+          "description": "You may ask yourself why there is a description for day hikes, I am now asking myself the same thing. These are all hikes that can be done in a single day.",
           "coverPhoto": "adventures/covers/day-hikes-1796285686614.jpg",
           "dateRange": false
         },
@@ -19,7 +19,7 @@
           "id": "backpacking",
           "label": "Backpacking",
           "icon": "",
-          "description": "Explore my outdoor adventures across Colorado and beyond. From challenging summit hikes to peaceful backcountry camping, each adventure tells a story of exploration and adventure in the outdoors.\n\nAlso if you are seeing this, these are very incomplete and rough drafts. They will be updated soon.",
+          "description": "Bang Backpacking, this is when you sleep on the ground. Sometimes they make you carry your poop out.",
           "coverPhoto": "adventures/covers/backpacking-1796285686614.jpg",
           "dateRange": true
         },
@@ -27,7 +27,7 @@
           "id": "skiing",
           "label": "Skiing",
           "icon": "",
-          "description": "Explore my outdoor adventures across Colorado and beyond. From challenging summit hikes to peaceful backcountry camping, each adventure tells a story of exploration and adventure in the outdoors.\n\nAlso if you are seeing this, these are very incomplete and rough drafts. They will be updated soon.",
+          "description": "People won't tell you that the backcountry is sometimes the worst skiing known to man kind. I also won't tell you that, its always worth it.",
           "coverPhoto": "adventures/covers/skiing-1796285686614.jpg",
           "dateRange": false
         },
@@ -35,7 +35,7 @@
           "id": "hut-trips",
           "label": "Hut Trips",
           "icon": "",
-          "description": "Explore my outdoor adventures across Colorado and beyond. From challenging summit hikes to peaceful backcountry camping, each adventure tells a story of exploration and adventure in the outdoors.\n\nAlso if you are seeing this, these are very incomplete and rough drafts. They will be updated soon.",
+          "description": "The lord did a good thing when me build the 10th mountain division hut system.",
           "coverPhoto": "adventures/covers/hut-trips-1796285686614.jpg",
           "dateRange": true
         },
@@ -43,7 +43,7 @@
           "id": "14ers",
           "label": "14ers",
           "icon": "",
-          "description": "Explore my outdoor adventures across Colorado and beyond. From challenging summit hikes to peaceful backcountry camping, each adventure tells a story of exploration and adventure in the outdoors.\n\nAlso if you are seeing this, these are very incomplete and rough drafts. They will be updated soon.",
+          "description": "Big Mountains over 14,000 ft are very cool.",
           "coverPhoto": "adventures/covers/14ers-1796285686614.jpg",
           "dateRange": false
         }

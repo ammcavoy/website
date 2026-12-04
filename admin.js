@@ -457,9 +457,9 @@ function switchAdminTab(tab) {
     document.querySelectorAll('.admin-tab-btn').forEach(btn => btn.classList.remove('active'));
     document.querySelectorAll('.admin-section').forEach(section => section.style.display = 'none');
 
-    // Highlight the matching button (static buttons and the dynamic
-    // "Manage <Tab>" buttons all use the id admin-tab-btn-<tab>)
-    const btn = document.getElementById(`admin-tab-btn-${tab}`);
+    // Per-tab item managers live under Manage Tabs, so they keep that button active
+    const topLevel = ['home', 'contact', 'tabs'].includes(tab) ? tab : 'tabs';
+    const btn = document.getElementById(`admin-tab-btn-${topLevel}`);
     if (btn) btn.classList.add('active');
 
     if (tab === 'home' || tab === 'contact') {
@@ -468,15 +468,58 @@ function switchAdminTab(tab) {
         loadHomeConfig();
     } else if (tab === 'tabs') {
         document.getElementById('admin-tabs-section').style.display = 'block';
+        showTabsOverview();
         loadTabsConfig();
     } else {
-        // Handle dynamic tab sections
-        const sectionId = `admin-${tab}-section`;
-        const section = document.getElementById(sectionId);
-        if (section) {
-            section.style.display = 'block';
-        }
+        // Item manager for one tab, inside the Manage Tabs section
+        document.getElementById('admin-tabs-section').style.display = 'block';
+        showTabsSubview(tab);
+        if (!tabsConfig) loadTabsConfig();
     }
+}
+
+// --- Manage Tabs layout: the "Current Tabs" list on top, and below it either
+// the tab editor or one tab's item manager. Entering an editor collapses the
+// list; it can be re-expanded with the Show button at any time.
+
+function showTabsOverview() {
+    setCurrentTabsCollapsed(false);
+    document.getElementById('tab-editor').style.display = 'none';
+    document.querySelectorAll('.tab-item-manager').forEach(s => s.style.display = 'none');
+}
+
+// view: 'editor' (tab form) or a tab id (that tab's item manager)
+function showTabsSubview(view) {
+    document.getElementById('tab-editor').style.display = view === 'editor' ? 'block' : 'none';
+    document.querySelectorAll('.tab-item-manager').forEach(s => {
+        s.style.display = s.id === `admin-${view}-section` ? 'block' : 'none';
+    });
+    setCurrentTabsCollapsed(true);
+    const target = view === 'editor' ? document.getElementById('tab-editor') : document.getElementById(`admin-${view}-section`);
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function setCurrentTabsCollapsed(collapsed) {
+    const panel = document.getElementById('current-tabs');
+    const toggle = document.getElementById('current-tabs-toggle');
+    if (!panel || !toggle) return;
+    panel.classList.toggle('collapsed', collapsed);
+    toggle.textContent = collapsed ? 'Show' : 'Hide';
+    const summary = document.getElementById('current-tabs-summary');
+    if (summary && tabsConfig) {
+        summary.textContent = `(${tabsConfig.tabs.length} tab${tabsConfig.tabs.length === 1 ? '' : 's'})`;
+    }
+}
+
+function toggleCurrentTabs() {
+    const panel = document.getElementById('current-tabs');
+    setCurrentTabsCollapsed(!panel.classList.contains('collapsed'));
+}
+
+// "+ New Tab": open the tab editor in create mode
+function startNewTab() {
+    resetTabForm();
+    showTabsSubview('editor');
 }
 
 // Load tabs configuration
@@ -494,6 +537,8 @@ async function loadTabsConfig() {
 function displayTabsList() {
     const container = document.getElementById('tabs-list');
     container.innerHTML = '';
+    const summary = document.getElementById('current-tabs-summary');
+    if (summary && tabsConfig) summary.textContent = `(${(tabsConfig.tabs || []).length} tabs)`;
 
     if (!tabsConfig || !tabsConfig.tabs || tabsConfig.tabs.length === 0) {
         container.innerHTML = '<p>No tabs configured yet.</p>';
@@ -517,7 +562,8 @@ function displayTabsList() {
                     <small style="color: ${tab.enabled ? 'green' : 'red'};">${tab.enabled ? 'Enabled' : 'Disabled'}</small>
                 </div>
                 <div class="tab-item-actions">
-                    <button class="edit-tab-btn" onclick="editTab(${index})">Edit</button>
+                    <button class="manage-items-btn" onclick="switchAdminTab('${tab.id}')">Manage items</button>
+                    <button class="edit-tab-btn" onclick="editTab(${index})">Edit tab</button>
                     <button class="delete-tab-btn" onclick="deleteTab(${index})">Delete</button>
                 </div>
             </div>
@@ -552,8 +598,7 @@ function editTab(index) {
         });
     }
 
-    // Scroll to form
-    document.getElementById('tab-form').scrollIntoView({ behavior: 'smooth' });
+    showTabsSubview('editor');
 }
 
 // Delete a tab
@@ -641,8 +686,8 @@ function removeSubtypeField(button) {
     button.parentElement.remove();
 }
 
-// Cancel tab editing
-function cancelTabEdit() {
+// Reset the tab form to create mode
+function resetTabForm() {
     editingTabIndex = -1;
     document.getElementById('tab-editor-title').textContent = 'Create New Tab';
     document.getElementById('tab-form').reset();
@@ -651,6 +696,12 @@ function cancelTabEdit() {
     document.getElementById('tab-header-text').value = '';
     document.getElementById('subtypes-container').innerHTML = '';
     setTabCoverUI('');
+}
+
+// Cancel / back: reset the form and return to the tab list
+function cancelTabEdit() {
+    resetTabForm();
+    showTabsOverview();
 }
 
 // Tab-level ("All" view) cover photo controls

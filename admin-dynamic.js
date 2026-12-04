@@ -11,23 +11,15 @@ async function initializeDynamicAdmins() {
         const config = await response.json();
 
         const adminContainer = document.getElementById('admin-sections-container');
-        const tabButtonsContainer = document.getElementById('admin-tab-buttons');
 
-        if (!adminContainer || !tabButtonsContainer) {
+        if (!adminContainer) {
             console.error('Admin containers not found');
             return;
         }
 
+        // One item manager per tab (enabled or not), reached from the
+        // "Manage items" button in the Manage Tabs list.
         config.tabs.forEach((tab, index) => {
-            // Disabled tabs are hidden from the public nav but can still be managed
-            const tabBtn = document.createElement('button');
-            tabBtn.className = 'admin-tab-btn';
-            tabBtn.id = `admin-tab-btn-${tab.id}`;
-            tabBtn.textContent = tab.enabled ? `Manage ${tab.label}` : `Manage ${tab.label} (disabled)`;
-            tabBtn.onclick = () => switchAdminTab(tab.id);
-            tabButtonsContainer.appendChild(tabBtn);
-
-            // Generate admin section
             const section = generateAdminSection(tab);
             adminContainer.appendChild(section);
 
@@ -44,11 +36,12 @@ async function initializeDynamicAdmins() {
 function generateAdminSection(tab) {
     const section = document.createElement('div');
     section.id = `admin-${tab.id}-section`;
-    section.className = 'admin-section';
+    section.className = 'tab-item-manager';
     section.style.display = 'none';
 
     section.innerHTML = `
-        <h2>Manage ${tab.label}</h2>
+        <p><button type="button" class="back-link" onclick="showTabsOverview()">&larr; Back to tab list</button></p>
+        <h2>Manage ${tab.label}${tab.enabled ? '' : ' <small style="color: #999; font-weight: normal;">(tab disabled)</small>'}</h2>
         <p>Create, edit, and manage ${tab.label.toLowerCase()} entries.</p>
 
         <div class="edit-mode-selector">
